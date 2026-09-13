@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+authors:
+  - family-names: "Perrin"
+    given-names: "Thomas"
+    affiliation: "CNRS, UMR 5608 TRACES"
+    email: "thomas.perrin@cnrs.fr"
+title: "References Checker"
+version: 1.0.0
+date-released: 2026-09-13
+url: "https://github.com/tomax31/references-checker"
+license: MIT
