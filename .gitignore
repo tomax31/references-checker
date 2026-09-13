@@ -1,0 +1,25 @@
+# PyInstaller
+build/
+dist/
+*.spec
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Rapports générés
+*_rapport_references.html
+*_rapport_references.csv
+
+# Système
+.DS_Store
+Thumbs.db
+
+# Exécutables compilés
+*.exe
+*.app
+dist/
+build/
