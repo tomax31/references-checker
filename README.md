@@ -80,6 +80,37 @@ Attention : les enrichissements typographiques (gras, italiques, etc.) ne sont p
 - **Rapport CSV** : export complet pour analyse dans Excel/LibreOffice.
 
 ---
+## ⚠️ Avertissement
+
+**References Checker** est un outil d'assistance, pas un outil de validation automatique. Ses résultats doivent toujours être vérifiés manuellement.
+
+### Faux négatifs possibles
+
+La détection est conçue pour être **très tolérante** (variantes d'orthographe, accents, tirets, particules, noms composés, `et al.`, `dir.`, `éd.`, etc.), mais elle ne peut pas tout détecter. Des faux négatifs peuvent survenir dans les cas suivants :
+
+- **Non-respect des règles typographiques de base** dans le manuscrit ou la   bibliographie (par exemple : auteur et année non séparés par une virgule, absence de parenthèses, ponctuation incohérente, etc.).
+- **Références citées dans des fichiers externes** : images, tableaux, annexes, notes de fin non standard, fichiers joints, etc. Seuls les fichiers fournis en entrée sont analysés.
+- **Fautes de frappe** dans les noms d'auteurs ou les années : une différence d'un seul caractère peut empêcher la reconnaissance (par exemple `Dupond` au lieu de `Dupont`).
+- **Formats de citations très éloignés** des conventions courantes (auteur-date).
+- **Bibliographies numérotées** (style IEEE, Vancouver) : la détection des citations numérotées dans le texte n'est pas prise en charge actuellement.
+- **Notes de bas de page ou de fin** dans les formats PDF : leur extraction est parfois incomplète selon la qualité du PDF.
+
+### Outil de cohérence stylistique : indicatif uniquement
+
+La vérification de conformité à un style bibliographique (APA, IEEE, BSPF, Gallia Préhistoire, etc.) est **actuellement indicative**. Elle repose sur des règles simples (présence de parenthèses, ordre des éléments, ponctuation) et **ne contrôle pas** :
+- Les enrichissements typographiques (gras, italiques, petites capitales, etc.)
+- Les règles fines de chaque style (ponctuation exacte, ordre des prénoms, etc.)
+- La cohérence entre l'appel dans le texte et le style de la bibliographie
+
+Les non-conformités signalées doivent donc être **interprétées avec discernement** et vérifiées manuellement.
+
+### En résumé
+
+> **References Checker** vous aide à repérer les incohérences les plus fréquentes, mais **ne remplace pas une relecture humaine attentive**.
+> Considérez ses résultats comme une aide à la vérification, et non comme une vérité absolue.
+
+---
+
 
 ## 🚀 Installation
 
