@@ -82,6 +82,38 @@ Warning: typographic enhancements (bold, italics, etc.) are not tested.
 
 ---
 
+## ⚠️ Warning
+
+**References Checker** is an assistance tool, not an automatic validation tool. Its results should always be manually verified.
+
+### Possible false negatives
+
+The detection is designed to be **very tolerant** (spelling variants, accents, hyphens, particles, compound names, `et al.`, `ed.`, etc.), but it cannot catch everything. False negatives may occur in the following cases:
+
+- **Non-compliance with basic typographic rules** in the manuscript or   bibliography (for example: author and year not separated by a comma, missing parentheses, inconsistent punctuation, etc.).
+- **References cited in external files**: images, tables, appendices, non-standard endnotes, attached files, etc. Only the files provided as input are analyzed.
+- **Typos** in author names or years: a single-character difference may prevent recognition (for example `Dupond` instead of `Dupont`).
+- **Citation formats very far** from common author-date conventions.
+- **Numbered bibliographies** (IEEE, Vancouver styles): detection of numbered in-text citations is not currently supported.
+- **Footnotes or endnotes in PDF files**: their extraction may be incomplete depending on PDF quality.
+
+### Style-checking tool: indicative only
+
+The conformity check to a bibliographic style (APA, IEEE, BSPF, Gallia Préhistoire, etc.) is **currently indicative**. It relies on simple rules (presence of parentheses, order of elements, punctuation) and **does not check**:
+
+- Typographic enrichment (bold, italics, small caps, etc.)
+- The fine rules of each style (exact punctuation, order of first names, etc.)
+- Consistency between the in-text citation and the bibliography style
+
+Reported non-conformities should therefore be **interpreted with caution** and manually verified.
+
+### In short
+
+> **References Checker** helps you spot the most common inconsistencies, but **does not replace careful human proofreading**.
+> Treat its results as an aid to verification, not as absolute truth.
+
+---
+
 ## 🚀 Installation
 
 ### Option 1: Using the executable (recommended for users)
