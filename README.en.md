@@ -139,3 +139,59 @@ pip install -r requirements.txt
 
 # Launch the application
 python references_checker.py
+```
+
+The executable will be in the `dist/` folder.
+
+**Notes**:
+- On macOS/Linux, replace `;` with `:` in `--add-data`
+- PyInstaller **does not cross-compile**: a Windows `.exe` must be built on Windows, a macOS `.app` on macOS, etc.
+
+---
+
+## 📄 License
+
+This project is distributed under the **MIT** license. See the  file for more details.
+
+In short: you may use, modify, and redistribute this software freely, including for commercial purposes, provided you retain the copyright notice.
+
+---
+
+## 📚 Citation
+
+If you use this tool in research work, you may cite it as follows:
+
+```bibtex
+@software{perrin_references_checker_2026,
+  author    = {Perrin, Thomas},
+  title     = {References Checker},
+  year      = {2026},
+  version   = {1.0},
+  publisher = {CNRS, UMR 5608 TRACES},
+  url       = {https://github.com/tomax31/references-checker.git}
+}
+```
+
+## 🤝 Contributing
+
+Feedback, suggestions, and contributions are welcome.
+
+- **Bug or issue**: open an [issue](../../issues) describing the problem
+- **Suggestion**: open an issue with the `enhancement` label
+- **Pull request**: welcome! Please explain the context in the description
+
+---
+
+## 🙏 Acknowledgements
+
+Thanks to the colleagues who tested the tool and reported edge cases
+
+---
+
+## 📞 Contact
+
+**Thomas Perrin**
+CNRS, UMR 5608 TRACES
+📧 thomas.perrin@cnrs.fr
+
+For any questions or suggestions, feel free to open an issue on GitHub or contact me directly.
