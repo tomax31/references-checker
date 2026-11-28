@@ -1,4 +1,4 @@
-# MESOLITHIC OCCUPATIONS OF THE MEDITERRANEAN COASTLINES
+**MESOLITHIC OCCUPATIONS OF THE MEDITERRANEAN COASTLINES**
 
 *Fictional document intended for testing References Checker*
 
@@ -26,27 +26,29 @@ These results highlight the value of an integrated approach to archaeological da
 
 Finally, the chronological resolution of the available sequences remains uneven. Further dating and better characterisation of taphonomic contexts will be necessary to test these hypotheses. For a general overview of comparative methods, see also Durand (2005).
 
+
 # References
 
-Bernard, L., Petit, M. & Roux, A. 2020. Mobility and territories at the beginning of the Holocene. Journal of Coastal Studies, 12, 45–67.
+Bernard, J., Petit, M. & Roux, A. 2020. Mobilités et territoires au début de l’Holocène. Revue des études littorales, 12, 45–67.
 
-Durand, P. 2005. Comparative methods in prehistoric archaeology. Ancient Studies, 4, 101–119.
+De Broër, C. 2019. Variabilité des industries lithiques littorales. Bulletin fictif de préhistoire, 7, 9–28.
+
+Durand, P. 2005. Méthodes comparatives en archéologie préhistorique. Études anciennes, 4, 101–119.
 
 Garcia, M., Lopez, R. & Simon, J. 2016. Raw material circulation along Mediterranean shores. Journal of Fictional Archaeology, 8, 21–39.
 
 Garcia, M., Lopez, R. & Simon, J. 2016. Raw material circulation along Mediterranean shores. Journal of Fictional Archaeology, 8, 21–39.
 
-Lefèvre, C. 2019. Variability in coastal lithic industries. Fictional Bulletin of Prehistory, 7, 9–28.
+Marchand, A. & Perrin, T. 2015. Les systèmes techniques des derniers chasseurs. Cahiers de recherche imaginaire, 3, 55–74.
 
-Marchand, A. & Perrin, T. 2015. The technological systems of the last hunter-gatherers. Imaginary Research Papers, 3, 55–74.
+Escalon de Fonton, M. 1968a. Environnements côtiers et peuplements holocènes. Archéologie méditerranéenne, 15, 77–93.
 
-Escalon de Fonton, M. 1968. Coastal environments and Holocene populations. Mediterranean Archaeology, 15, 77–93.
+Escalon de Fonton, M. 1968b. Événements sismo-cataclysmiques mésolithiques, Science, 2596, 312–458.
 
-Martin, J. & Durand, P. 2011. From typology to operational sequences. Archaeological Practices, 2, 33–51.
+Martin, J. & Durand, P. 2011. De la typologie aux chaînes opératoires. Pratiques archéologiques, 2, 33–51.
 
-Perrin, T. 2012. The lithic industries of the first coastal groups. Presses de l’Archéologie fictive, Paris.
+Rossi, F. 2014. Chronologies littorales et changements techniques. Mémoire d’archéologie, 6, 121–140.
 
-Rossi, F. 2014. Coastal chronologies and technological change. Archaeological Memoir, 6, 121–140.
+Simon, J. 2017. Les ressources marines dans les économies préhistoriques. Revue des mondes anciens, 9, 201–219.
 
-Simon, J. 2017. Marine resources in prehistoric economies. Review of the Ancient Worlds, 9, 201–219.
-
+Van Stuck, L., 1995. The Mesolithic radiocarbon dates of Western Europe. Journal of Prehistoric Chronolgy, 28, 17–25.

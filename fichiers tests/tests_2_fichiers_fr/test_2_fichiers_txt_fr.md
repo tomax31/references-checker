@@ -6,11 +6,11 @@
 
 Les littoraux méditerranéens constituent un espace privilégié pour étudier les relations entre sociétés humaines et environnements au cours de l’Holocène ancien. La diversité des contextes géomorphologiques et des ressources disponibles a probablement contribué à la variabilité des systèmes techniques et des modalités d’occupation (Escalon de Fonton, 1968 ; Perrin, 2012). Plusieurs travaux ont également souligné l’importance des mobilités côtières dans la circulation des matières premières (Garcia et al., 2016).
 
-Les données issues de plusieurs séquences stratigraphiques montrent toutefois que les changements observés répondent à des dynamiques très diverses. Dans certains secteurs, les traditions techniques se maintiennent sur plusieurs siècles, tandis que d’autres régions enregistrent des recompositions plus rapides (Marchand & Perrin, 2015 ; Lefèvre, 2019). Cette diversité invite à confronter les séries lithiques, les données fauniques et les informations chronologiques.
+Les données issues de plusieurs séquences stratigraphiques montrent toutefois que les changements observés répondent à des dynamiques très diverses. Dans certains secteurs, les traditions techniques se maintiennent sur plusieurs siècles, tandis que d’autres régions enregistrent des recompositions plus rapides (Marchand & Perrin, 2015 ; De Broër, 2019). Cette diversité invite à confronter les séries lithiques, les données fauniques et les informations chronologiques.
 
 # Données et méthodes
 
-Le corpus présenté ici est fictif. Il rassemble des assemblages provenant de trois localités littorales, désignées dans le texte par les codes A, B et C. Les industries lithiques ont été étudiées selon une grille techno-économique commune. Les comparaisons chronologiques reposent sur les dates publiées dans les références bibliographiques (Rossi, 2014 ; Garcia et al., 2016 ; Bernard et al., 2020).
+Le corpus présenté ici est fictif. Il rassemble des assemblages provenant de trois localités littorales, désignées dans le texte par les codes A, B et C. Les industries lithiques ont été étudiées selon une grille techno-économique commune. Les comparaisons chronologiques reposent sur les dates publiées dans les références bibliographiques (Rossi, 2014 ; Garcia et al., 2016 ; van der Stuck, 1995).
 
 L’analyse des chaînes opératoires distingue les étapes d’acquisition, de production et d’utilisation. Cette approche permet de discuter les choix techniques sans présupposer une stricte équivalence entre catégories typologiques et fonctions. Une discussion complémentaire de ces questions est proposée par Martin et Durand (2011).
 
@@ -18,7 +18,7 @@ L’analyse des chaînes opératoires distingue les étapes d’acquisition, de 
 
 Les séries du secteur A se caractérisent par une forte représentation des supports lamellaires. Dans le secteur B, les nucléus présentent une plus grande diversité morphologique, tandis que le secteur C livre davantage d’outils retouchés. Ces contrastes pourraient traduire des activités différenciées, mais aussi des modalités distinctes d’approvisionnement (Perrin, 2012 ; Garcia et al., 2016).
 
-La comparaison avec les séquences régionales suggère une évolution non linéaire. Les ressemblances entre les assemblages A et B ne sont pas nécessairement le résultat d’une transmission directe : elles peuvent également refléter des contraintes techniques communes. Cette hypothèse rejoint les propositions de Lefevre (2019) et de Marchand et Perrin (2015).
+La comparaison avec les séquences régionales suggère une évolution non linéaire. Les ressemblances entre les assemblages A et B ne sont pas nécessairement le résultat d’une transmission directe : elles peuvent également refléter des contraintes techniques communes. Cette hypothèse rejoint les propositions de De Broer (2019) et de Marchand et Perrin (2015).
 
 # Discussion
 
