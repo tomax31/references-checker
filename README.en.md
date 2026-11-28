@@ -1,26 +1,25 @@
-[Français](./README.md) | [**English**](./README.en.md)
-
 # References Checker
 
 **Citation and bibliography consistency checker**
 
-A tool to automatically verify that all in-text citations have a matching bibliography entry, and vice versa.
+References Checker is a tool for authors, researchers, students and scientific editors. It automatically checks the consistency between in-text citations and bibliography entries.
 
-Developed by [Thomas Perrin](mailto:thomas.perrin@cnrs.fr) — CNRS, UMR 5608 TRACES
+Developed by Thomas Perrin — CNRS, UMR 5608 TRACES.
 
 ---
 
 ## 🎯 What is it for?
 
-You are writing or reviewing an article, a thesis, or a dissertation and you want to check that:
+References Checker helps you check that:
 
-- ✅ All in-text citations have their reference in the bibliography.
-- ✅ All bibliography entries are cited somewhere in the text.
-- ✅ There are no duplicates (same author, same year).
-- ✅ Multiple references by the same author for the same year are properly   distinguished (`2018a`, `2018b`, ...).
-- ✅ The bibliography follows a defined style (APA, IEEE, BSPF, Gallia   Préhistoire, etc.).
+- All in-text citations have a corresponding bibliography entry.
+- All bibliography entries are actually cited in the text.
+- The bibliography contains no duplicate references.
+- Multiple references by the same author published in the same year are properly distinguished (`2018a`, `2018b`, etc.).
+- The bibliography follows a consistent alphabetical order.
+- Spelling variations in author names are identified.
 
-**References Checker** does all of this automatically and generates an HTML report with detected issues, along with a CSV report for analysis.
+The application generates an interactive HTML report and a CSV report for further analysis.
 
 ---
 
@@ -28,39 +27,53 @@ You are writing or reviewing an article, a thesis, or a dissertation and you wan
 
 ### Supported formats
 
-- **DOCX** (Word) — including footnotes and endnotes.
-- **ODT** (OpenDocument/LibreOffice) — including footnotes.
-- **PDF** (text-based PDF, not scans).
-- **TXT** and **MD** (Markdown).
+- **DOCX** (Microsoft Word), including footnotes and endnotes.
+- **ODT** (OpenDocument / LibreOffice), including footnotes.
+- **PDF** (text-based PDF, not scanned documents).
+- **TXT** (plain text).
+- **MD** (Markdown).
 
 ### Two analysis modes
 
-- **Two separate files**: a manuscript + a bibliography.
-- **Single file**: automatic detection of the bibliography section (works with   `Bibliography`, `Bibliographie`, `References`, `Références`, `Works Cited`,   etc.).
+- **Two separate files**: a manuscript and a bibliography.
+- **Single file**: detection of the bibliography section within a complete document.
+
+Recognised section headings include `Bibliography`, `Bibliographie`, `References`, `Références` and `Works Cited`.
+
+### Citation and author detection
+
+- Parenthetical and narrative citations.
+- Multiple authors: `et al.`, `et`, `&`, `and`.
+- Compound surnames and surnames with particles: `de`, `du`, `van`, `von`, `der`, `i`, `y`, `e`, `und`, etc.
+- Editorial roles: `ed.`, `dir.`, `(ed.)`, `[ed.]`, etc.
+- Multiple citations within the same parentheses.
+- Spelling variations: accents, hyphens and spaces, name particles, uppercase/lowercase and punctuation.
+
+Different citation forms matching the same bibliography entry are grouped together in the report.
+
+### Bibliography checks
+
+- Citations missing from the bibliography.
+- Bibliography entries not cited in the text.
+- Duplicate references (same author, same year).
+- Ambiguous publication years, particularly when multiple references use suffixes such as `a`, `b`, etc.
+- Suggestions for possible matches when the cited year is close to a bibliography year.
+- Alphabetical ordering of bibliography entries.
 
 ### Interface
 
-- 🌍 **Bilingual**: French / English.
-- 🖥️ **Graphical interface** (Tkinter) — no command line needed.
-- 📦 **Distributable** as a standalone executable (Windows, macOS, Linux).
+- Graphical interface built with Tkinter.
+- Bilingual application: French / English.
+- No command line required for normal use.
+- Can be distributed as a standalone executable.
 
-### Smart detection
+### Bibliographic style checking
 
-- **Compound names**: `Aubry et al.`, `Bridault et Chaix`,
-  `Martí Oliver et Hernández Pérez`, `Fat Cheung`, `Albrecht et Moser`.
-- **Particles**: `de`, `du`, `van`, `von`, `i` (Catalan), `y` (Spanish),   `e` (Italian), `und` (German).
-- **Roles**: `dir.`, `ed.`, `(ed.)`, `[ed.]`.
-- **Co-authors**: `et al.`, `&`, `and`, `et`.
-- **Multiple citations**: `(Dupont, 2020 ; Durand, 2021)`,   `(Cadenel 2022, 2023)`.
-- **Variants**: hyphens, accents, uppercase/lowercase, punctuation.
-
-### Style checking
-
-**Light** verification of the conformity of references to a bibliographic style:
+An indicative check of bibliography formatting is available for several styles:
 
 - APA 7th edition
 - BSPF (Bulletin de la Société préhistorique française)
-- Chicago (author-date and notes-bibliography)
+- Chicago
 - Gallia Préhistoire
 - Harvard
 - IEEE
@@ -69,91 +82,130 @@ You are writing or reviewing an article, a thesis, or a dissertation and you wan
 - Nature
 - Vancouver
 
-Warning: typographic enhancements (bold, italics, etc.) are not tested.
+This check relies on simplified rules and does not provide full validation of any style.
 
 ### Reports
 
-- **Interactive HTML report**:
-  - Tables sortable by clicking on headers.
-  - Anchors for navigating between sections.
-  - "Copy list" buttons to paste results into an email or text document.
-  - Clear color coding (green = OK, orange = warning, red = error).
-- **CSV report**: full export for analysis in Excel/LibreOffice.
+**Interactive HTML report:**
+- Tables sortable by clicking on column headers.
+- Navigation between report sections.
+- Buttons to copy result lists.
+- Colour coding to distinguish matches, warnings and errors.
+
+**CSV report:**
+- Export of results for further analysis in Excel or LibreOffice.
+- Citation and bibliography information retained.
 
 ---
 
 ## ⚠️ Warning
 
-**References Checker** is an assistance tool, not an automatic validation tool. Its results should always be manually verified.
+References Checker is an assistance tool, not an automatic validation system. Its results should always be checked manually.
 
-### Possible false negatives
+Detection relies on rules for recognising citations and bibliography entries. Errors or omissions are still possible, particularly in the following cases:
 
-The detection is designed to be **very tolerant** (spelling variants, accents, hyphens, particles, compound names, `et al.`, `ed.`, etc.), but it cannot catch everything. False negatives may occur in the following cases:
+- Citation formats that differ substantially from common author-date conventions.
+- Significant typos in author names or publication years.
+- Citations contained in images, tables, appendices or external files that are not analysed.
+- Numbered bibliographies (IEEE, Vancouver): recognition of numbered in-text citations is not currently supported.
+- Incomplete extraction of certain notes or PDF content.
 
-- **Non-compliance with basic typographic rules** in the manuscript or   bibliography (for example: author and year not separated by a comma, missing parentheses, inconsistent punctuation, etc.).
-- **References cited in external files**: images, tables, appendices, non-standard endnotes, attached files, etc. Only the files provided as input are analyzed.
-- **Typos** in author names or years: a single-character difference may prevent recognition (for example `Dupond` instead of `Dupont`).
-- **Citation formats very far** from common author-date conventions.
-- **Numbered bibliographies** (IEEE, Vancouver styles): detection of numbered in-text citations is not currently supported.
-- **Footnotes or endnotes in PDF files**: their extraction may be incomplete depending on PDF quality.
+Spelling-variant detection may also produce matches that require human verification.
 
-### Style-checking tool: indicative only
-
-The conformity check to a bibliographic style (APA, IEEE, BSPF, Gallia Préhistoire, etc.) is **currently indicative**. It relies on simple rules (presence of parentheses, order of elements, punctuation) and **does not check**:
-
-- Typographic enrichment (bold, italics, small caps, etc.)
-- The fine rules of each style (exact punctuation, order of first names, etc.)
-- Consistency between the in-text citation and the bibliography style
-
-Reported non-conformities should therefore be **interpreted with caution** and manually verified.
-
-### In short
-
-> **References Checker** helps you spot the most common inconsistencies, but **does not replace careful human proofreading**.
-> Treat its results as an aid to verification, not as absolute truth.
+Bibliographic style checking is indicative: it does not cover every typographic or editorial rule specific to each publication.
 
 ---
 
 ## 🚀 Installation
 
-### Option 1: Using the executable (recommended for users)
+### Option 1: use a standalone executable
 
-Download the `.exe` (Windows), `.app` (macOS), or binary (Linux) from the [Releases](../../releases) page and launch it by double-clicking.
+Download the executable for your operating system from the [Releases](../../releases) page.
 
 No Python installation is required.
 
-> **Note**: on first launch **under Windows**, your antivirus may report a > false positive. This is a known issue with executables generated by > PyInstaller. Click on "More information" and then "Run anyway".
-> Under **macOS**: References Checker is an "unsigned" application, which will > trigger a warning message on first launch. Right-click > "Open" to bypass > the block.
+Under Windows, an antivirus warning may appear on first launch. Under macOS, an unsigned application may require right-clicking and selecting "Open".
 
-### Option 2: Running from source (for developers)
+### Option 2: run from source
 
-**Requirements**: Python 3.9 or higher.
+Requirements: Python 3.9 or later.
 
 ```bash
-# Clone the repository
 git clone https://github.com/tomax31/references-checker.git
-cd references_checker
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Launch the application
+cd references-checker
 python references_checker.py
 ```
 
-The executable will be in the `dist/` folder.
+Required dependencies are installed automatically at first launch if they are missing.
 
-**Notes**:
-- On macOS/Linux, replace `;` with `:` in `--add-data`
-- PyInstaller **does not cross-compile**: a Windows `.exe` must be built on Windows, a macOS `.app` on macOS, etc.
+Main dependencies:
+- `python-docx`
+- `odfpy`
+- `pypdf`
+
+---
+
+## 📖 Usage
+
+### Mode 1: two separate files
+
+1. Select the manuscript.
+2. Select the bibliography file.
+3. Click "Check".
+
+### Mode 2: single file
+
+1. Select the complete document.
+2. Enter the heading of the bibliography section.
+3. Click "Check".
+
+### Results
+
+Two files are generated:
+
+- `<name>_reference_report.html`: interactive report.
+- `<name>_reference_report.csv`: results export.
+
+---
+
+## 🧪 Test files
+
+The repository includes a test folder to check the application's behaviour:
+
+- Single-file and two-file modes.
+- French and English.
+- DOCX, ODT, PDF, TXT and MD formats.
+
+The test documents deliberately include several bibliography inconsistencies to check the different features.
+
+See the README in the test folder for detailed instructions.
+
+---
+
+## 🛠️ Building an executable
+
+The application can be packaged using PyInstaller:
+
+```bash
+pip install pyinstaller
+
+pyinstaller --onefile --windowed \
+    --icon=icon_ref_checker.ico \
+    --add-data "icon_ref_checker.ico;." \
+    references_checker.py
+```
+
+The executable is generated in the `dist/` folder.
+
+On macOS and Linux, replace the semicolon `;` with a colon `:` in the `--add-data` option.
+
+PyInstaller does not cross-compile: a Windows executable must be built on Windows, a macOS application on macOS, etc.
 
 ---
 
 ## 📄 License
 
-This project is distributed under the **MIT** license. See the  file for more details.
-
-In short: you may use, modify, and redistribute this software freely, including for commercial purposes, provided you retain the copyright notice.
+This project is distributed under the MIT license. See [LICENSE](LICENSE).
 
 ---
 
@@ -166,32 +218,34 @@ If you use this tool in research work, you may cite it as follows:
   author    = {Perrin, Thomas},
   title     = {References Checker},
   year      = {2026},
-  version   = {1.0},
+  version   = {1.1.0},
   publisher = {CNRS, UMR 5608 TRACES},
-  url       = {https://github.com/tomax31/references-checker.git}
+  url       = {https://github.com/tomax31/references-checker}
 }
 ```
 
+---
+
 ## 🤝 Contributing
 
-Feedback, suggestions, and contributions are welcome.
+Feedback, suggestions and contributions are welcome.
 
-- **Bug or issue**: open an [issue](../../issues) describing the problem
-- **Suggestion**: open an issue with the `enhancement` label
-- **Pull request**: welcome! Please explain the context in the description
+- Bug or issue: open an [issue](../../issues).
+- Suggestion: open an issue with the `enhancement` label.
+- Contributions: pull requests are welcome.
 
 ---
 
 ## 🙏 Acknowledgements
 
-Thanks to the colleagues who tested the tool and reported edge cases
+Thanks to the colleagues who tested the application and reported edge cases.
 
 ---
 
 ## 📞 Contact
 
-**Thomas Perrin**
-CNRS, UMR 5608 TRACES
-📧 thomas.perrin@cnrs.fr
+**Thomas Perrin**  
+CNRS, UMR 5608 TRACES  
+thomas.perrin@cnrs.fr
 
-For any questions or suggestions, feel free to open an issue on GitHub or contact me directly.
+For questions or suggestions, feel free to open an issue on GitHub or contact me directly.
