@@ -15,6 +15,7 @@ The format follows the principles of [Keep a Changelog](https://keepachangelog.c
 - Alphabetical bibliography order checking.
 - Improved support for DOCX, ODT, PDF, TXT and Markdown input files.
 - Test documents covering the supported formats in French and English.
+- Automatic update checking.
 
 ### Improved
 - More reliable author and co-author extraction.
