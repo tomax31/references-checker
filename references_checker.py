@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 """
-Vérificateur de références bibliographiques — v1
+Vérificateur de références bibliographiques
 Fonctionnalités :
 - Interface bilingue FR / EN
 - Modes : deux fichiers séparés OU un seul fichier avec section bibliographie
