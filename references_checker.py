@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 """
-Vérificateur de références bibliographiques — v12
+Vérificateur de références bibliographiques — v1
 Fonctionnalités :
 - Interface bilingue FR / EN
 - Modes : deux fichiers séparés OU un seul fichier avec section bibliographie
@@ -26,6 +26,11 @@ import re
 import subprocess
 import sys
 import os
+import json
+import threading
+import urllib.request
+import urllib.error
+import webbrowser
 from collections import defaultdict
 from pathlib import Path
 import tkinter as tk
@@ -43,18 +48,25 @@ def resource_path(relative_path):
         base_path = os.path.abspath(".")
     return os.path.join(base_path, relative_path)
 
+# -------------------- configurations --------------------
+
+APP_VERSION = "1.1.0"
+APP_UPDATE = "11/2026"
+
 # -------------------- traductions --------------------
 
 TRANSLATIONS = {
     "fr": {
         "title": "Vérificateur de références bibliographiques",
-        "subtitle": "Version 1 (09/2026) — modes 2 fichiers / 1 fichier, FR/EN",
+        "subtitle": "Version {version} ({update}) — modes 2 fichiers / 1 fichier, FR/EN",
         "app_title": "VÉRIFICATEUR DE RÉFÉRENCES",
         "author_credit": "Développé par Thomas Perrin — CNRS, UMR 5608 TRACES",
         
         "mode_frame": "Mode d'analyse",
         "mode_two_files": "Deux fichiers séparés (manuscrit + bibliographie)",
         "mode_one_file": "Un seul fichier (avec section bibliographie intégrée)",
+
+        "formats_supported": "Formats : ODT, DOCX, TXT, PDF, MD",
         
         "manuscript": "Manuscrit :",
         "bibliography": "Bibliographie :",
@@ -75,11 +87,23 @@ TRANSLATIONS = {
         "check_etal": "Gestion de « et al. », « dir. », « éd. »",
         "check_coauthors": "Gestion des co-auteurs (et al., &, and)",
         "check_suggestions": "Suggestions de corrections (années proches)",
-        "check_formats": "Formats : DOCX, ODT, TXT, PDF, MD",
         "check_style": "Vérification de la conformité à un style (APA, IEEE, etc.)",
+        "check_order": "Vérification de l'ordre alphabétique de la bibliographie (selon la règle sélectionnée)",
         
-        "verify": "🔍  Vérifier",
+        "verify": "Vérifier",
         "language": "Langue :",
+        "check_updates": "Vérifier les mises à jour",
+        "update_available_title": "Mise à jour disponible",
+        "update_available_msg": (
+            "Une nouvelle version de References Checker est disponible.\n\n"
+            "Version installée : {current}\n"
+            "Dernière version : {latest}\n\n"
+            "Voulez-vous ouvrir la page de téléchargement ?"
+        ),
+        "up_to_date_title": "Aucune mise à jour disponible",
+        "up_to_date_msg": "Vous utilisez déjà la dernière version de References Checker ({version}).",
+        "update_error_title": "Vérification impossible",
+        "update_error_msg": "Impossible de vérifier les mises à jour. Vérifiez votre connexion Internet ou réessayez plus tard.",
         
         "status_initial": "Choisissez le mode et les fichiers.",
         "status_done": "Terminé — {missing} citation(s) absente(s), {suggestions} suggestion(s), {matches} correspondance(s).",
@@ -112,7 +136,9 @@ TRANSLATIONS = {
             "• Suggestions de corrections : {suggestions}\n"
             "• Références non citées : {uncited}\n"
             "• Doublons : {duplicates}\n\n"
-            "• Non-conformités au style : {style_problems}\n\n"
+            "• Non-conformités au style : {style_problems}\n"
+            "• Anomalies d'ordre bibliographique : {order_problems}\n"
+            "  Règle utilisée : {order_label}\n\n"
             "Consultez le rapport HTML pour plus de détails."
         ),
         
@@ -160,6 +186,19 @@ TRANSLATIONS = {
         "html_dup_title": "4. Doublons auteur + année",
         "html_amb_title": "5. Plusieurs références pour le même auteur et la même année",
         "html_amb_note": "Ces références devraient probablement utiliser des suffixes a, b, c...",
+
+        "order_frame": "Ordre de classement de la bibliographie :",
+        "order_none": "(aucune vérification)",
+        "order_rule1": "Règle 1 — premier auteur puis année",
+        "order_rule2": "Règle 2 — auteur seul, puis coauteurs par année",
+        "order_rule3": "Règle 3 — auteur seul, puis coauteurs par ordre alphabétique",
+        "html_order_title": "7. Ordre alphabétique de la bibliographie",
+        "html_order_note": "Les positions indiquées sont celles de la liste extraite. La position attendue est calculée selon la règle sélectionnée ; aucune référence n'est déplacée automatiquement.",
+        "html_cards_order": "Erreurs d'ordre bibliographique",
+        "order_position": "Position actuelle",
+        "order_expected": "Position attendue",
+        "order_reference": "Référence mal classée",
+        "order_ok": "Aucune anomalie de classement détectée.",
         
         "col_citation": "Citation",
         "col_author_extracted": "Auteur extrait",
@@ -169,7 +208,7 @@ TRANSLATIONS = {
         "col_reference": "Référence",
         "col_suggestions": "Suggestions (année diff.)",
 
-        "report_footer_line1": "Rapport généré par References Checker v1 (09/2026)",
+        "report_footer_line1": "Rapport généré par References Checker {version} ({update})",
         "report_footer_line2": "Développé par Thomas Perrin — CNRS, UMR 5608 TRACES",
         
         "none": "Aucune",
@@ -188,13 +227,15 @@ TRANSLATIONS = {
     
     "en": {
         "title": "Bibliography References Checker",
-        "subtitle": "Version 1 (09/2026) — 2-file / 1-file modes, FR/EN",
+        "subtitle": "Version {version} ({update}) — 2-file / 1-file modes, FR/EN",
         "app_title": "REFERENCES CHECKER",
         "author_credit": "Developed by Thomas Perrin — CNRS, UMR 5608 TRACES",
         
         "mode_frame": "Analysis mode",
         "mode_two_files": "Two separate files (manuscript + bibliography)",
         "mode_one_file": "Single file (with built-in bibliography section)",
+
+        "formats_supported": "Formats: ODT, DOCX, TXT, PDF, MD",
         
         "manuscript": "Manuscript:",
         "bibliography": "Bibliography:",
@@ -215,11 +256,23 @@ TRANSLATIONS = {
         "check_etal": 'Handling of "et al.", "ed.", "dir."',
         "check_coauthors": 'Co-authors handling ("et al.", "&", "and")',
         "check_suggestions": "Correction suggestions (close years)",
-        "check_formats": "Formats: DOCX, ODT, TXT, PDF, MD",
         "check_style": "Style conformity check (APA, IEEE, etc.)",
+        "check_order": "Bibliography alphabetical order check (according to the selected rule)",
         
-        "verify": "🔍  Check",
+        "verify": "Check",
         "language": "Language:",
+        "check_updates": "Check for updates",
+        "update_available_title": "Update available",
+        "update_available_msg": (
+            "A new version of References Checker is available.\n\n"
+            "Installed version: {current}\n"
+            "Latest version: {latest}\n\n"
+            "Would you like to open the download page?"
+        ),
+        "up_to_date_title": "No update available",
+        "up_to_date_msg": "You are already using the latest version of References Checker ({version}).",
+        "update_error_title": "Unable to check for updates",
+        "update_error_msg": "Unable to check for updates. Please check your Internet connection or try again later.",
         
         "status_initial": "Select the mode and files.",
         "status_done": "Done — {missing} missing citation(s), {suggestions} suggestion(s), {matches} match(es).",
@@ -252,7 +305,9 @@ TRANSLATIONS = {
             "• Correction suggestions: {suggestions}\n"
             "• Uncited references: {uncited}\n"
             "• Duplicates: {duplicates}\n\n"
-            "• Style non-conformities: {style_problems}\n\n"
+            "• Style non-conformities: {style_problems}\n"
+            "• Bibliography order anomalies: {order_problems}\n"
+            "  Rule used: {order_label}\n\n"
             "See the HTML report for details."
         ),
         
@@ -300,6 +355,19 @@ TRANSLATIONS = {
         "html_dup_title": "4. Duplicate author + year",
         "html_amb_title": "5. Multiple references for the same author and year",
         "html_amb_note": "These references should probably use suffixes a, b, c...",
+
+        "order_frame": "Bibliography ordering rule:",
+        "order_none": "(no check)",
+        "order_rule1": "Rule 1 — first author, then year",
+        "order_rule2": "Rule 2 — sole author, then co-authored works by year",
+        "order_rule3": "Rule 3 — sole author, then co-authored works alphabetically by co-authors",
+        "html_order_title": "7. Alphabetical order of the bibliography",
+        "html_order_note": "Positions refer to the extracted list. Expected positions are calculated using the selected rule; references are never reordered automatically.",
+        "html_cards_order": "Bibliography ordering errors",
+        "order_position": "Current position",
+        "order_expected": "Expected position",
+        "order_reference": "Misordered reference",
+        "order_ok": "No ordering problem detected.",
         
         "col_citation": "Citation",
         "col_author_extracted": "Extracted author",
@@ -309,7 +377,7 @@ TRANSLATIONS = {
         "col_reference": "Reference",
         "col_suggestions": "Suggestions (year diff.)",
 
-        "report_footer_line1": "Report generated by References Checker v1 (09/2026)",
+        "report_footer_line1": "Report generated by References Checker {version} ({update})",
         "report_footer_line2": "Developed by Thomas Perrin — CNRS, UMR 5608 TRACES",
         
         "none": "None",
@@ -604,7 +672,10 @@ def read_txt(path):
     Pour .md, nettoie la syntaxe Markdown (gras, italique, liens, etc.).
     Retourne (texte, notes). Pour ces formats, pas de notes séparées.
     """
-    text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
+    try:
+        text = Path(path).read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        text = Path(path).read_text(encoding="cp1252")
     
     # Nettoyage Markdown si c'est un .md
     if Path(path).suffix.lower() == ".md":
@@ -721,33 +792,41 @@ def read_docx(path):
     # 4. Retourner le tuple
     return main_text, "\n".join(notes)
 
-
 def read_odt(path):
     """
     Lit un fichier .odt : paragraphes + titres + notes de bas de page.
+    Conserve l'ordre réel des éléments du document.
     Retourne (texte_principal, notes_bas_de_page).
     """
     from odf.opendocument import load
     from odf import text, teletype
-    
+
     doc = load(path)
     parts = []
-    
-    # Paragraphes
-    for element in doc.getElementsByType(text.P):
-        s = teletype.extractText(element)
-        if s.strip():
-            parts.append(s)
-    
-    # Titres
-    for element in doc.getElementsByType(text.H):
-        s = teletype.extractText(element)
-        if s.strip():
-            parts.append(s)
-    
-    # DÉFINIR main_text
+
+    def extract_blocks(node):
+        for child in getattr(node, "childNodes", []):
+
+            # Récupérer le nom de l'élément sans supposer
+            # que tous les objets possèdent un attribut qname
+            tag = getattr(child, "tagName", None)
+
+            if tag in ("text:p", "text:h"):
+                s = teletype.extractText(child)
+                if s.strip():
+                    parts.append(s)
+
+            # Ne pas intégrer les notes au texte principal
+            elif tag == "text:note":
+                continue
+
+            else:
+                extract_blocks(child)
+
+    extract_blocks(doc.text)
+
     main_text = "\n".join(parts)
-    
+
     # Notes de bas de page
     notes = []
     try:
@@ -757,10 +836,8 @@ def read_odt(path):
                 notes.append(s)
     except Exception as e:
         print(f"[WARN] Lecture des notes ODT impossible : {e}")
-    
-    # Retourner le tuple
-    return main_text, "\n".join(notes)
 
+    return main_text, "\n".join(notes)
 
 def read_pdf(path):
     """
@@ -827,16 +904,21 @@ def read_pdf(path):
             buffer += " " + line
         else:
             buffer = line
-        
-        if line.endswith(('.', '!', '?', ':', ';')):
+
+        # Ne pas couper après une initiale d'auteur (ex. Bernard, L.)
+        # mais conserver la fin des autres lignes de paragraphe.
+        is_author_initial = bool(
+            re.search(r'\b[A-ZÀ-ÖØ-Þ]\.$', line)
+        )
+
+        if line.endswith(('.', '!', '?', ':', ';')) and not is_author_initial:
             merged.append(buffer)
             buffer = ""
-    
+
     if buffer:
         merged.append(buffer)
-    
-    return "\n".join(merged), ""
 
+    return "\n".join(merged), ""
 
 def read_file(path):
     ext = Path(path).suffix.lower()
@@ -1044,76 +1126,114 @@ def clean_author_name(name):
 
 
 def get_surname(name):
-    """Extrait le nom de famille."""
+    """Extrait le nom de famille en conservant ses particules."""
+
     if not name:
         return ""
-    
+
     cleaned = clean_author_name(name)
     words = cleaned.split()
-    
+
     if not words:
         return ""
-    
-    particles = {'le', 'la', 'les', 'de', 'du', 'des', 'van', 'von', 'der', 'den', 'di', 'da', 'i', 'y', 'e','und'}
-    
-    if len(words) >= 2 and words[-1].lower() in particles:
-        return " ".join(words[-2:])
-    elif len(words) >= 2 and words[-2].lower() in particles:
-        return " ".join(words[-2:])
-    else:
-        return words[-1]
+
+    particles = {
+        'le', 'la', 'les', 'du', 'des',
+        'van', 'von', 'der', 'den', 'di',
+        'da', 'i', 'y', 'e', 'und'
+    }
+
+    start = len(words) - 1
+
+    while start > 0 and words[start - 1].lower() in particles:
+        start -= 1
+
+    return " ".join(words[start:])
 
 
 def surname_variants(author):
-    """Produit des variantes d'un nom d'auteur."""
+    """Produit des variantes contrôlées d'un nom d'auteur."""
     if not author:
         return set()
-    
+
     clean = clean_author_name(author)
-    clean_norm = norm(clean)
     surname = get_surname(author)
-    surname_norm = norm(surname)
-    
-    variants = {clean_norm, surname_norm}
-    
-    # Variantes avec tiret/espace
-    variants.add(clean_norm.replace("-", " "))
-    variants.add(clean_norm.replace(" ", "-"))
-    variants.add(surname_norm.replace("-", " "))
-    variants.add(surname_norm.replace(" ", "-"))
-    
-    # variante sans les particules (i, y, e, de, etc.)
-    particles = [' i ', ' y ', ' e ', ' de ', ' du ', ' des ', 
-                 ' van ', ' von ', ' der ', ' den ', ' di ', ' da ', ' und ']
-    clean_no_particles = clean_norm
-    for p in particles:
-        clean_no_particles = clean_no_particles.replace(p, ' ')
-    clean_no_particles = re.sub(r'\s+', ' ', clean_no_particles).strip()
-    if clean_no_particles:
-        variants.add(clean_no_particles)
-    
-    # Pour les noms composés
-    words = clean_norm.split()
-    if len(words) > 1:
-        variants.add(words[-1])
-        variants.add(" ".join(words))
-        
-    # Version sans accents
-    variants |= {strip_diacritics(v) for v in list(variants)}
-    
+
+    particles = {
+        'de', 'du', 'des', 'le', 'la', 'les',
+        'van', 'von', 'der', 'den', 'di',
+        'da', 'i', 'y', 'e', 'und'
+    }
+
+    variants = set()
+
+    # Travailler sur le nom complet et le patronyme extrait
+    for name in (clean, surname):
+
+        name_norm = norm(name)
+
+        if not name_norm:
+            continue
+
+        variants.add(name_norm)
+
+        # Variantes tiret / espace
+        variants.add(name_norm.replace("-", " "))
+        variants.add(name_norm.replace(" ", "-"))
+
+        # Variante sans les particules intermédiaires.
+        # On conserve toujours la première particule éventuelle.
+        words = name_norm.split()
+
+        if len(words) > 1:
+            first_is_particle = words[0] in particles
+
+            if first_is_particle:
+                reduced = [
+                    words[0]
+                ] + [
+                    word for word in words[1:]
+                    if word not in particles
+                ]
+            else:
+                reduced = [
+                    word for word in words
+                    if word not in particles
+                ]
+
+            reduced_name = " ".join(reduced)
+
+            if reduced_name:
+                variants.add(reduced_name)
+
+    # Variantes sans accents
+    variants |= {
+        strip_diacritics(v)
+        for v in list(variants)
+    }
+
     return {v for v in variants if v}
 
 
 # Patterns pour les citations
 YEAR = r"(?:18|19|20)\d{2}[a-z]?"
 
+PARTICLES = r"(?:de|du|des|van|von|der|den|la|le|del|di|da|i|y|e|und)"
+
 AUTHOR_SIMPLE = (
+    r"(?:(?i:" + PARTICLES + r")\s+){0,3}"
     r"[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+"
-    r"(?:\s+(?:de|du|des|van|von|der|den|la|le|del|di|da|i|y|e|und))?"
+    r"(?:\s+(?i:" + PARTICLES + r"))?"
     r"(?:\s+[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+){0,2}"
 )
 
 AUTHOR = AUTHOR_SIMPLE + r"(?:\s+[A-Z]\.?)?"
+
+AUTHOR_CITATION = (
+    AUTHOR +
+    r"(?:\s+(?:et|&|and)\s+" + AUTHOR + r"|"
+    r"\s+et\s+al\.?)?"
+)
 
 CIT = re.compile(
     r"(?P<author>" + AUTHOR + r")\s*[, ]\s*(?P<year>" + YEAR + r")"
@@ -1196,62 +1316,49 @@ def split_citation_block(s):
     return [x for x in result if x]
 
 
-def extract_authors_from_citation(text):
+def extract_authors_from_citation(text, parenthetical=False):
     """
     Extrait le premier auteur d'une citation.
-    Gère :
-    - Auteur1 et al.
-    - Auteur1 & Auteur2
-    - Auteur1 et Auteur2
-    - Auteur1, Auteur2
+    Gère les co-auteurs et les particules initiales.
     """
     text_clean = text.strip()
-    
-    # Si "et al." → prendre le premier auteur
-    if re.search(r'\bet\s+al\.?\b', text_clean, re.I):
-        match = re.search(
-            r'^([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'\-]+'
-            r'(?:\s+[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'\-]+){0,2})',
-            text_clean
-        )
-        if match:
-            return [match.group(1)]
-    
-    # Si "&" ou "and" → prendre le premier auteur
-    if re.search(r'\s+&\s+|\s+and\s+', text_clean, re.I):
-        match = re.search(
-            r'^([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'\-]+'
-            r'(?:\s+[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'\-]+){0,2})',
-            text_clean
-        )
-        if match:
-            return [match.group(1)]
-    
-    # Si "et" (français, sans al.) → prendre le premier auteur
-    # Ex: "Bridault et Chaix" → "Bridault"
-    if re.search(r'\s+et\s+', text_clean, re.I):
-        match = re.search(
-            r'^([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'\-]+'
-            r'(?:\s+[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'\-]+){0,2})',
-            text_clean
-        )
-        if match:
-            return [match.group(1)]
-    
-    # Nettoyer dir./éd.
-    text_clean = re.sub(r'\s+dir\.?\s*$', '', text_clean, flags=re.I)
-    text_clean = re.sub(r'\s+éd\.?\s*$', '', text_clean, flags=re.I)
-    
-    match = re.search(
-        r'^([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'\-]+'
-        r'(?:\s+[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'\-]+){0,2})',
-        text_clean
-    )
-    if match:
-        return [match.group(1)]
-    
-    return []
 
+    # Dans les citations narratives, supprimer le "de"
+    # lorsqu'il s'agit d'une préposition grammaticale.
+    # Dans les citations parenthétiques, le conserver.
+    if not parenthetical:
+        text_clean = re.sub(
+            r'^de\s+(?=[A-ZÀ-ÖØ-Þ])',
+            '',
+            text_clean,
+            flags=re.I
+        )
+
+    # Supprimer les indications dir./éd.
+    text_clean = re.sub(
+        r'\s+(?:dir|éd)\.?\s*$',
+        '',
+        text_clean,
+        flags=re.I
+    )
+
+    # Ne conserver que le premier auteur
+    text_clean = re.split(
+        r'\s+(?:et\s+al\.?|et|&|and)\s+',
+        text_clean,
+        maxsplit=1,
+        flags=re.I
+    )[0]
+
+    # Ne pas conserver les éventuelles indications après une virgule
+    text_clean = text_clean.split(',')[0].strip()
+
+    match = re.match(AUTHOR_SIMPLE, text_clean)
+
+    if match:
+        return [match.group(0).strip()]
+
+    return []
 
 def extract_citations(text, is_notes=False):
     """
@@ -1263,6 +1370,7 @@ def extract_citations(text, is_notes=False):
 
     # === PASSE 1 : citations entre parenthèses ===
     for pm in PAREN.finditer(text):
+
         for part in split_citation_block(pm.group(1)):
             part_clean = re.sub(r'\b(?:dir|éd)\.?\s*[,.]?\s*', '', part, flags=re.I)
             part_clean = re.sub(r'[\[\(]\s*(?:dir|éd)\.?\s*[\]\)]', '', part_clean, flags=re.I)
@@ -1278,10 +1386,24 @@ def extract_citations(text, is_notes=False):
             )
             
             for cm in CIT.finditer(part_clean):
+                # Éviter de détecter le second auteur d'une citation narrative
+                # comme une référence indépendante.
+                if re.search(
+                    r'\b[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'’\-]+'
+                    r'\s+(?:et|&|and)\s*$',
+                    part_clean[:cm.start("author")],
+                    re.I
+                ):
+                    continue
+
                 author = cm.group("author").strip()
                 year = cm.group("year").lower()
                 
-                authors = extract_authors_from_citation(author)
+                authors = extract_authors_from_citation(
+                    author,
+                    parenthetical=True
+                )
+
                 if not authors:
                     continue
                 
@@ -1363,29 +1485,38 @@ def extract_citations(text, is_notes=False):
 
     # === PASSE 3 : forme narrative Auteur (année) ===
     narrative = re.compile(
-        r"(?P<author>" + AUTHOR + r")(?:\s+et\s+al\.?)?\s*\(\s*(?P<year>" + YEAR + r")"
+        r"(?P<author>" + AUTHOR_CITATION +
+        r")\s*\(\s*(?P<year>" + YEAR + r")"
         r"(?:\s*[,;:]\s*[^)]*)?\)"
     )
+
     for cm in narrative.finditer(text):
-        author_clean_cm = re.sub(r'\s+et\s+al\.?', '', cm.group("author"), flags=re.I)
-        author_clean_cm = re.sub(r'\b(?:dir|éd)\.?\s*[,.]?\s*', '', author_clean_cm, flags=re.I)
-        author_match = re.search(AUTHOR_SIMPLE, author_clean_cm)
-        if not author_match:
+        author_text = cm.group("author").strip()
+
+        authors = extract_authors_from_citation(author_text)
+        if not authors:
             continue
-            
-        author = author_match.group(0).strip()
+
+        author = authors[0]
         year = cm.group("year").lower()
-        
+
         author_clean = clean_author_name(author)
         author_surname = get_surname(author)
-        
+
         key = (norm(author_clean), year)
+
         if key not in found:
             found[key] = {
                 "author": author_clean,
                 "surname": author_surname,
                 "year": year,
                 "raw": cm.group(0),
+                "display": re.sub(
+                    r'^\s*de\s+(?=[A-ZÀ-ÖØ-Þ])',
+                    '',
+                    cm.group(0),
+                    flags=re.I
+                ),
             }
 
     return list(found.values())
@@ -1446,15 +1577,17 @@ def extract_all_authors_from_ref(text):
     text_clean = re.sub(r'\s+', ' ', text_clean).strip()
     
     authors = []
-    
-    # Pattern pour capturer un nom complet (nom de famille + éventuellement prénom composé)
+
+    # Pattern pour capturer un nom complet,
+    # y compris les particules initiales en minuscules.
     name_pattern = re.compile(
     r'^('
-    r'[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'\-]+'  # Premier mot
+    r'(?:(?i:de|du|des|van|von|der|den|la|le|del|di|da|i|y|e|und)\s+){0,3}'
+    r'[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'\-]+'
     r'(?:'
-    r'(?:\s+(?:de|du|des|van|von|der|den|la|le|del|di|da|i|y|e|und))?'  # Particule optionnelle
-    r'(?:\s+[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'\-]{2,})'  # Mot suivant (2+ lettres)
-    r')*'  # Répétition : permet plusieurs cycles
+    r'(?:\s+(?i:de|du|des|van|von|der|den|la|le|del|di|da|i|y|e|und))?'
+    r'(?:\s+[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ\'\-]{2,})'
+    r')*'
     r')'
 )
     
@@ -1494,12 +1627,105 @@ def extract_all_authors_from_ref(text):
     
     return authors
 
+def extract_sort_author_names(author_text, fallback_author="", fallback_authors=None):
+    """Extract author surnames in bibliography order, preserving compound names."""
+    text = (author_text or "").strip()
+    text = re.sub(r"^\s*(?:\[\d+\]|\d+[.)])\s*", "", text)
+    text = re.sub(r"\s+et\s+al\.?\s*$", "", text, flags=re.I)
+    text = re.sub(r"\s*\([^)]*(?:dir|éd)[^)]*\)\s*", " ", text, flags=re.I)
+    text = re.sub(r"\s*\[[^\]]*(?:dir|éd)[^\]]*\]\s*", " ", text, flags=re.I)
+
+    particle = r"(?:de|du|des|van|von|der|den|la|le|del|di|da|della|ten|ter)"
+    word = r"[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+"
+    surname = rf"(?:(?:{particle})\s+)*(?:{word})(?:\s+(?:(?:{particle})\s+)?{word})*"
+    initials = r"(?:[A-Z](?:\.)?\s*){1,4}"
+    pattern = re.compile(rf"(?P<name>{surname})\s*,\s*(?P<initials>{initials})")
+    names = [m.group("name").strip() for m in pattern.finditer(text)]
+
+    if len(names) < 2 and fallback_authors and len(fallback_authors) > len(names):
+        names = list(fallback_authors)
+
+    if not names and fallback_author:
+        names = [fallback_author]
+
+    return [
+        re.sub(r"\s+", " ", str(name)).strip(" ,.;")
+        for name in names if str(name).strip()
+    ]
+
+
+def bibliography_order_key(entry, rule="rule1"):
+    """Build the stable sorting key for the selected bibliography rule."""
+    names = entry.get("authors_for_sorting") or [entry.get("author", "")]
+    names = [norm(strip_diacritics(str(n))) for n in names if str(n).strip()]
+    if not names:
+        names = [norm(strip_diacritics(entry.get("author", "")))]
+
+    year_match = re.match(r"(\d{4})([a-z]?)", str(entry.get("year", "")).lower())
+    year_key = (int(year_match.group(1)), year_match.group(2)) if year_match else (9999, "")
+
+    if rule == "rule2":
+        # Auteur seul d'abord, puis publications collectives par année,
+        # sans tenir compte de l'identité des coauteurs.
+        return (names[0], 0 if len(names) == 1 else 1, year_key)
+
+    if rule == "rule3":
+        # Auteur seul d'abord, puis coauteurs par ordre alphabétique,
+        # et enfin année lorsque la liste des auteurs est identique.
+        return (names[0], 0 if len(names) == 1 else 1, tuple(names[1:]), year_key)
+
+    # Règle 1 : premier auteur, puis année.
+    return (names[0], year_key)
+
+
+def check_bibliography_order(entries, rule="rule1"):
+    """Return entries whose current position differs from the expected position."""
+
+    if rule not in ("rule1", "rule2", "rule3") or not entries:
+        return []
+
+    indexed = list(enumerate(entries))
+
+    ordered = sorted(
+        indexed,
+        key=lambda item: bibliography_order_key(item[1], rule)
+    )
+
+    expected_positions = {
+        original: expected + 1
+        for expected, (original, _) in enumerate(ordered)
+    }
+
+    problems = []
+
+    for original, entry in indexed:
+        expected = expected_positions[original]
+        current = original + 1
+
+        if current != expected:
+            problems.append({
+                "entry": entry,
+                "position": current,
+                "expected_position": expected,
+                "rule": rule
+            })
+
+    return problems
 
 def bibliography_entries(text):
     chunks = [x.strip() for x in re.split(r"\n+", text) if x.strip()]
     entries = []
 
     for chunk in chunks:
+        #Supprimer un éventuel reliquat du titre de bibliographie
+        chunk = re.sub(
+            r'^(?:(?:références\s+)?bibliographiques|'
+            r'références|bibliographie|bibliography|references)\s+',
+            '',
+            chunk,
+            flags=re.IGNORECASE
+        )
+
         ym = re.search(r"\b(?P<year>" + YEAR + r")\b", chunk)
         if not ym:
             continue
@@ -1539,12 +1765,19 @@ def bibliography_entries(text):
         
         # Extraire tous les auteurs
         all_authors = extract_all_authors_from_ref(before_clean)
+
+        authors_for_sorting = extract_sort_author_names(
+            before_clean,
+            fallback_author=author_clean,
+            fallback_authors=all_authors
+        )
         
         entries.append({
             "author": author_clean,
             "surname": author_surname,
             "author_raw": author,
             "all_authors": all_authors,  # Liste de tous les auteurs
+            "authors_for_sorting": authors_for_sorting,
             "year": year,
             "text": chunk,
         })
@@ -1568,61 +1801,132 @@ def year_distance(year1, year2):
 
 
 def exact_or_variant_match(citation, entry):
+
     if citation["year"] != entry["year"]:
         return False
 
-    # 1. Comparaison avec le premier auteur (comportement standard)
+    # 1. Comparaison avec le premier auteur
     cv = surname_variants(citation["author"])
     ev = surname_variants(entry["author"])
-    
+
     if cv & ev:
         return True
-    
-    c_surname = norm(citation.get("surname", get_surname(citation["author"])))
-    e_surname = norm(entry.get("surname", get_surname(entry["author"])))
-    
+
+    c_surname = norm(
+        citation.get(
+            "surname",
+            get_surname(citation["author"])
+        )
+    )
+
+    e_surname = norm(
+        entry.get(
+            "surname",
+            get_surname(entry["author"])
+        )
+    )
+
     if c_surname and e_surname and c_surname == e_surname:
         return True
-    
+
     # 2. Comparaison avec les autres auteurs de la référence
-    # (pour les cas "Bridault et Chaix 2009" où on pourrait citer "Chaix 2009")
-    c_authors_variants = surname_variants(citation["author"])
-    
     for other_author in entry.get("all_authors", []):
+
         if other_author == entry["author"]:
-            continue  # Déjà testé
+            continue
+
         other_variants = surname_variants(other_author)
-        if c_authors_variants & other_variants:
+
+        if cv & other_variants:
             return True
-        # Comparaison directe sur le nom de famille
+
         other_surname = norm(get_surname(other_author))
-        if c_surname == other_surname:
+
+        if c_surname and c_surname == other_surname:
             return True
-    
-    # 3. Comparaisons complémentaires (noms nettoyés, sans accents)
+
+    # 3. Comparaison complémentaire sans accents
     c_clean = norm(clean_author_name(citation["author"]))
     e_clean = norm(clean_author_name(entry["author"]))
-    
+
     if c_clean == e_clean:
         return True
-    
+
     c_noacc = strip_diacritics(c_surname) if c_surname else ""
     e_noacc = strip_diacritics(e_surname) if e_surname else ""
-    
+
     if c_noacc and e_noacc and c_noacc == e_noacc:
-        return True
-    
-    if c_surname and e_clean:
-        if c_surname in e_clean or e_clean in c_surname:
-            return True
-    
-    c_clean_noinit = re.sub(r'\s+[A-Z]\.?\s*$', '', c_clean)
-    e_clean_noinit = re.sub(r'\s+[A-Z]\.?\s*$', '', e_clean)
-    if c_clean_noinit and e_clean_noinit and c_clean_noinit == e_clean_noinit:
         return True
 
     return False
 
+def author_spelling_differs(citation, entry):
+    """
+    Détecte les différences de graphie entre le nom cité
+    et le nom du premier auteur dans la bibliographie.
+    """
+
+    a = norm(clean_author_name(citation["author"]))
+    b = norm(clean_author_name(entry["author"]))
+
+    if not a or not b or a == b:
+        return []
+
+    differences = []
+
+    # Normalisation des différents types de tirets
+    def normalize_hyphens(s):
+        s = re.sub(r"[-‐‑‒–—]", " ", s)
+        return re.sub(r"\s+", " ", s).strip()
+
+    ah = normalize_hyphens(a)
+    bh = normalize_hyphens(b)
+
+    # 1. Différences d'accents
+    if (
+        a != b
+        and strip_diacritics(a) == strip_diacritics(b)
+    ):
+        differences.append("accents")
+
+    # 2. Différences entre tirets et espaces
+    if (
+        ah != bh
+        and strip_diacritics(ah) == strip_diacritics(bh)
+    ):
+        differences.append("tirets / espaces")
+
+    # 3. Différences de particules
+    particles = {
+        "de", "du", "des", "le", "la", "les",
+        "van", "von", "der", "den", "di",
+        "da", "i", "y", "e", "und"
+    }
+
+    def without_particles(s):
+        words = normalize_hyphens(s).split()
+        return " ".join(
+            word for word in words
+            if word.lower() not in particles
+        )
+
+    ap = strip_diacritics(without_particles(a))
+    bp = strip_diacritics(without_particles(b))
+
+    # Comparer les particules effectivement présentes
+    def get_particles(s):
+        return [
+            word for word in s.split()
+            if word in particles
+        ]
+
+    particles_a = get_particles(a)
+    particles_b = get_particles(b)
+
+    if ap and ap == bp and particles_a != particles_b:
+        differences.append("particules")
+
+    return differences
 
 def find_close_matches(citation, bibliography, max_year_diff=2):
     close_matches = []
@@ -1649,20 +1953,33 @@ def find_close_matches(citation, bibliography, max_year_diff=2):
     return close_matches
 
 
+
 def compare(citations, bibliography):
-    matches = []
+    matches_by_entry = [[] for _ in bibliography]
     missing = []
     close_matches_list = []
 
     for c in citations:
-        found = [e for e in bibliography if exact_or_variant_match(c, e)]
-        if found:
-            matches.append((c, found))
+        found_indices = [
+            i for i, e in enumerate(bibliography)
+            if exact_or_variant_match(c, e)
+        ]
+
+        if found_indices:
+            for i in found_indices:
+                matches_by_entry[i].append(c)
         else:
             close = find_close_matches(c, bibliography)
             if close:
                 close_matches_list.append((c, close))
             missing.append(c)
+
+    # Regrouper les citations par référence bibliographique
+    matches = [
+        (matched_citations, [bibliography[i]])
+        for i, matched_citations in enumerate(matches_by_entry)
+        if matched_citations
+    ]
 
     uncited = []
     for e in bibliography:
@@ -1697,6 +2014,7 @@ def compare(citations, bibliography):
         "duplicates": duplicates,
         "ambiguous_years": ambiguous_years,
     }
+
 
 
 # -------------------- rapports --------------------
@@ -1747,25 +2065,159 @@ def write_html(result, path, source_info="", lang="fr"):
                 )
         return out or f"<tr><td colspan='3'>{tr(lang, 'none')}</td></tr>"
 
+
     def rows_amb():
         out = ""
+
         for group in result["ambiguous_years"]:
+
+            # Identifier les références portant un suffixe (1968a, 1968b...)
+            suffixed = [
+                e for e in group
+                if re.fullmatch(r"\d{4}[a-z]", e["year"], re.I)
+            ]
+
+            # Rechercher les citations sans suffixe correspondant à ce groupe
+            if len(suffixed) >= 2:
+                base_year = re.match(r"\d{4}", suffixed[0]["year"]).group(0)
+                citations_without_suffix = []
+
+                for c in result["citations"]:
+                    if c["year"] != base_year:
+                        continue
+
+                    # Tester la correspondance d'auteur en neutralisant
+                    # temporairement le suffixe de l'année.
+                    for e in suffixed:
+                        c_test = dict(c)
+                        c_test["year"] = e["year"]
+
+                        if exact_or_variant_match(c_test, e):
+                            display = c.get("display", c["raw"])
+                            if display not in citations_without_suffix:
+                                citations_without_suffix.append(display)
+                            break
+
+                if citations_without_suffix:
+                    citation_text = " ; ".join(citations_without_suffix)
+                    reference_text = ", ".join(
+                        f"{e['author']} ({e['year']})" for e in suffixed
+                    )
+
+                    if lang == "fr":
+                        message = (
+                            f"Citation sans suffixe détectée : "
+                            f"« {citation_text} ». Elle ne permet pas de "
+                            f"distinguer les références {reference_text}."
+                        )
+                    else:
+                        message = (
+                            f"Citation without suffix detected: "
+                            f"“{citation_text}”. It does not distinguish "
+                            f"between references {reference_text}."
+                        )
+
+                    out += (
+                        f"<tr class='warning'>"
+                        f"<td colspan='3'>{esc(message)}</td></tr>"
+                    )
+
+            # Afficher les références du groupe comme auparavant
             for e in group:
                 out += (
                     f"<tr class='warning'><td>{esc(e['author'])}</td>"
-                    f"<td>{esc(e['year'])}</td><td>{esc(e['text'])}</td></tr>"       # ou pour troncature à 200 caractères : f"<td>{esc(e['text'][:200])}...</td></tr>"
+                    f"<td>{esc(e['year'])}</td>"
+                    f"<td>{esc(e['text'])}</td></tr>"
                 )
+
         return out or f"<tr><td colspan='3'>{tr(lang, 'none')}</td></tr>"
+
+
 
     def rows_matches():
         out = ""
-        more_label = "autre(s)" if lang == "fr" else "more"
-        for c, found in result["matches"]:
-            refs = "; ".join([f"{e['author']} ({e['year']})" for e in found[:3]])
-            if len(found) > 3:
-                refs += f" + {len(found)-3} {more_label}"
-            out += f"<tr class='success'><td>{esc(c['raw'])}</td><td>{esc(c['author'])}</td><td>{esc(c['year'])}</td><td>{esc(refs)}</td></tr>"
+
+        for citations_group, found in result["matches"]:
+            e = found[0]
+
+            # Regrouper les formes de citation
+            citation_displays = []
+            authors = []
+            years = []
+            spelling_diffs = []
+
+            for c in citations_group:
+                display = c.get("display", c["raw"])
+                if display not in citation_displays:
+                    citation_displays.append(display)
+
+                if c["author"] not in authors:
+                    authors.append(c["author"])
+
+                if c["year"] not in years:
+                    years.append(c["year"])
+
+                diffs = author_spelling_differs(c, e)
+                for diff in diffs:
+                    if diff not in spelling_diffs:
+                        spelling_diffs.append(diff)
+
+            citation_text = " ; ".join(citation_displays)
+            author_text = " ; ".join(authors)
+            year_text = " ; ".join(years)
+
+            refs = f"{e['author']} ({e['year']})"
+
+            if spelling_diffs:
+                if lang == "fr":
+                    status = "Variante : " + ", ".join(spelling_diffs)
+                else:
+                    translations = {
+                        "accents": "accents",
+                        "tirets / espaces": "hyphens / spaces",
+                        "particules": "name particles"
+                    }
+                    status = "Variant: " + ", ".join(
+                        translations[d] for d in spelling_diffs
+                    )
+
+                css_class = "warning"
+                refs += f" — {status}"
+            else:
+                css_class = "success"
+
+            out += (
+                f"<tr class='{css_class}'>"
+                f"<td>{esc(citation_text)}</td>"
+                f"<td>{esc(author_text)}</td>"
+                f"<td>{esc(year_text)}</td>"
+                f"<td>{esc(refs)}</td>"
+                f"</tr>"
+            )
+
         return out or f"<tr><td colspan='4'>{tr(lang, 'no_match')}</td></tr>"
+
+
+    def rows_order():
+        problems = result.get("order_problems", [])
+
+        if not problems:
+            return f"<tr><td colspan='4'>{tr(lang, 'order_ok')}</td></tr>"
+
+        out = ""
+
+        for problem in problems:
+            entry = problem["entry"]
+
+            out += (
+                "<tr class='warning'>"
+                f"<td>{problem['position']}</td>"
+                f"<td>{problem['expected_position']}</td>"
+                f"<td>{esc(entry['author'])} ({esc(entry['year'])})</td>"
+                f"<td>{esc(entry['text'])}</td></tr>"
+            )
+
+        return out
 
     def rows_style():
         if not result.get("style_problems"):
@@ -1793,6 +2245,29 @@ def write_html(result, path, source_info="", lang="fr"):
     sort_hint = "Cliquer pour trier" if lang == "fr" else "Click to sort"
     copy_label = "Copier la liste" if lang == "fr" else "Copy list"
     copied_label = "Copié !" if lang == "fr" else "Copied!"
+
+    # Ref mal placées
+    order_card_html = ""
+    order_section_html = ""
+
+    if result.get("order_rule"):
+
+        order_count = len(result.get("order_problems", []))
+        order_card_class = "good" if order_count == 0 else "warn"
+
+        order_card_html = (
+            f'<a href="#section-order" class="card-link"><div class="card {order_card_class}">'
+            f'<div class="num">{order_count}</div>{tr(lang, "html_cards_order")}</div></a>'
+        )
+
+        order_section_html = (
+            f'<h2 id="section-order"><span>{tr(lang, "html_order_title")} ({order_count})</span>'
+            f'<a href="#top" class="back-link">↑</a></h2>'
+            f'<p class="note">{tr(lang, "html_order_note")} — {esc(result.get("order_label", ""))}</p>'
+            f'<table class="sortable"><thead><tr><th>{tr(lang, "order_position")}</th>'
+            f'<th>{tr(lang, "order_expected")}</th><th>{tr(lang, "col_author")} / {tr(lang, "col_year")}</th>'
+            f'<th>{tr(lang, "order_reference")}</th></tr></thead><tbody>{rows_order()}</tbody></table>'
+        )
 
     content = f"""<!doctype html>
 <html lang="{lang}">
@@ -1867,6 +2342,7 @@ th.sort-desc::after{{content:'▼';color:#222;opacity:1}}
     <div class="num">{len(result.get('style_problems', []))}</div>{tr(lang, 'html_cards_style')}
   </div>
 </a>
+{order_card_html}
 </div>
 
 <h2 id="section-matches">
@@ -1945,6 +2421,8 @@ th.sort-desc::after{{content:'▼';color:#222;opacity:1}}
 <table class="sortable"><thead><tr><th>{tr(lang, 'col_reference_short')}</th><th>{tr(lang, 'col_rule')}</th><th>{tr(lang, 'col_severity')}</th></tr></thead>
 <tbody>
 {rows_style()}</tbody></table>
+
+{order_section_html}
 
 <script>
 // Tri de tableau par clic sur les en-têtes
@@ -2062,7 +2540,10 @@ function fallbackCopy(text, onSuccess) {{
 </script>
 
 <div class="report-footer">
-  <div class="app-name">{tr(lang, 'report_footer_line1')}</div>
+  <div class="app-name">{tr(lang, 'report_footer_line1').format(
+    version=APP_VERSION,
+    update=APP_UPDATE
+)}</div>
   <div>{tr(lang, 'report_footer_line2')}</div>
 </div>
 
@@ -2076,10 +2557,25 @@ def write_csv(result, path):
         w = csv.writer(f, delimiter=";")
         w.writerow(["type", "auteur", "annee", "texte", "suggestion"])
         
-        for c, found in result["matches"]:
-            refs = "; ".join([f"{e['author']} ({e['year']})" for e in found])
-            w.writerow(["correspondance", c["author"], c["year"], c["raw"], refs])
-        
+        for citations_group, found in result["matches"]:
+            e = found[0]
+
+            # Regrouper les différentes formes de citation
+            authors = "; ".join(dict.fromkeys(c["author"] for c in citations_group))
+            years = "; ".join(dict.fromkeys(c["year"] for c in citations_group))
+            texts = " ; ".join(
+                dict.fromkeys(c["raw"] for c in citations_group)
+            )
+
+            refs = f"{e['author']} ({e['year']})"
+
+            w.writerow([
+                "correspondance",
+                authors,
+                years,
+                texts,
+                refs
+            ])        
         for c in result["missing"]:
             w.writerow(["citation_absente", c["author"], c["year"], c["raw"], ""])
         
@@ -2098,6 +2594,23 @@ def write_csv(result, path):
             for e in group:
                 w.writerow(["ambigu_auteur_annee", e["author"], e["year"], e["text"], ""])
 
+        for problem in result.get("order_problems", []):
+
+            e = problem["entry"]
+
+            detail = (
+                f"{problem['rule']} — position actuelle {problem['position']}, "
+                f"position attendue {problem['expected_position']}"
+            )
+
+            w.writerow([
+                "ordre_bibliographique",
+                e["author"],
+                e["year"],
+                e["text"],
+                detail
+            ])
+
 
 # -------------------- interface --------------------
 
@@ -2113,11 +2626,13 @@ class App(tk.Tk):
         self.status = tk.StringVar()
         self.max_year_diff = tk.IntVar(value=2)
         self.style_choice = tk.StringVar(value="(aucune vérification)")
+        self.order_choice = tk.StringVar(value="none")
+        self._update_check_running = False
         
         set_lang("fr")
         self.title(tr("fr", "title"))
-        self.geometry("920x720")
-        self.minsize(870, 640)
+        self.geometry("920x800")
+        self.minsize(870, 700)
 
         try:
             self.iconbitmap(resource_path("icon_ref_checker.ico"))
@@ -2128,6 +2643,9 @@ class App(tk.Tk):
         self.main_container.pack(fill="both", expand=True)
         
         self.make_ui()
+
+        # Vérification automatique des mises à jour après l'ouverture
+        self.after(1500, lambda: self.check_for_updates(manual=False))
         
     def change_language(self):
         """Change la langue et reconstruit l'interface."""
@@ -2155,8 +2673,16 @@ class App(tk.Tk):
             font=("Arial", 18, "bold")
         ).pack(pady=(18, 3))
         ttk.Label(
-            self.main_container, text=tr(lang, "subtitle"),
+            self.main_container, text=tr(lang, "subtitle").format(version=APP_VERSION, update=APP_UPDATE),
+        ).pack(pady=(0, 3))
+
+        ttk.Label(
+            self.main_container,
+            text=tr(lang, "formats_supported"),
+            foreground="#666",
+            font=("Arial", 8, "italic")
         ).pack(pady=(0, 10))
+
         
         # --- Sélecteur de langue ---
         lang_frame = ttk.Frame(self.main_container)
@@ -2170,6 +2696,11 @@ class App(tk.Tk):
             lang_frame, text="English", variable=self.lang, value="en",
             command=self.change_language
         ).pack(side="left", padx=5)
+        ttk.Button(
+            lang_frame,
+            text="↻ " + tr(lang, "check_updates"),
+            command=lambda: self.check_for_updates(manual=True)
+        ).pack(side="right", padx=5)
         
         # --- Sélection du mode ---
         mode_frame = ttk.LabelFrame(self.main_container, text=tr(lang, "mode_frame"))
@@ -2252,6 +2783,49 @@ class App(tk.Tk):
             lambda e: self.style_choice.set(self.style_combo.get())
         )
 
+        # ordre alphabétique et chronologique des références
+        order_frame = ttk.Frame(self.main_container)
+        order_frame.pack(fill="x", padx=25, pady=(0, 8))
+
+        ttk.Label(
+            order_frame,
+            text=tr(lang, "order_frame")
+        ).pack(side="left", padx=5)
+
+        order_values = [
+            tr(lang, "order_none"),
+            tr(lang, "order_rule1"),
+            tr(lang, "order_rule2"),
+            tr(lang, "order_rule3")
+        ]
+
+        self.order_combo = ttk.Combobox(
+            order_frame,
+            values=order_values,
+            state="readonly",
+            width=52
+        )
+
+        order_index = {
+            "none": 0,
+            "rule1": 1,
+            "rule2": 2,
+            "rule3": 3
+        }.get(self.order_choice.get(), 0)
+
+        self.order_combo.current(order_index)
+        self.order_combo.pack(side="left", padx=5)
+
+        self.order_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda e: self.order_choice.set({
+                order_values[0]: "none",
+                order_values[1]: "rule1",
+                order_values[2]: "rule2",
+                order_values[3]: "rule3"
+            }.get(self.order_combo.get(), "none"))
+        )
+
         # --- Contrôles ---
         box = ttk.LabelFrame(self.main_container, text=tr(lang, "checks_frame"))
         box.pack(fill="x", padx=25, pady=15)
@@ -2259,15 +2833,17 @@ class App(tk.Tk):
         items = [
             "check_missing", "check_uncited", "check_duplicates",
             "check_ambiguous", "check_variants", "check_etal",
-            "check_coauthors", "check_suggestions", "check_formats",
-            "check_style",
+            "check_coauthors", "check_suggestions",
+            "check_style", "check_order",
         ]
         for item_key in items:
             ttk.Label(box, text="✓ " + tr(lang, item_key)).pack(anchor="w", padx=12, pady=1)
 
-        # --- Bouton ---
+        # --- Boutons ---
         ttk.Button(
-            self.main_container, text=tr(lang, "verify"), command=self.run
+            self.main_container,
+            text=tr(lang, "verify"),
+            command=self.run
         ).pack(pady=8)
         
         # --- Statut ---
@@ -2301,6 +2877,115 @@ class App(tk.Tk):
         else:
             self.two_files_frame.pack_forget()
             self.one_file_frame.pack(fill="x")
+
+    
+    def check_for_updates(self, manual=True):
+        """Vérifie si une version plus récente est disponible sur GitHub."""
+
+        if self._update_check_running:
+            return
+
+        self._update_check_running = True
+
+        def worker():
+            try:
+                url = (
+                    "https://api.github.com/repos/"
+                    "tomax31/references-checker/releases/latest"
+                )
+
+                request = urllib.request.Request(
+                    url,
+                    headers={
+                        "User-Agent": "References-Checker",
+                        "Accept": "application/vnd.github+json"
+                    }
+                )
+
+                with urllib.request.urlopen(request, timeout=8) as response:
+                    release = json.loads(response.read().decode("utf-8"))
+
+                tag = release.get("tag_name", "")
+                download_url = release.get("html_url", "")
+
+                if not tag or not download_url:
+                    raise ValueError("Informations de version absentes.")
+
+                latest = tag.lstrip("vV")
+
+                def version_tuple(version):
+                    match = re.match(r"^(\d+(?:\.\d+)*)", version)
+                    if not match:
+                        raise ValueError("Format de version non reconnu.")
+                    return tuple(
+                        int(part) for part in match.group(1).split(".")
+                    )
+
+                current_parts = version_tuple(APP_VERSION)
+                latest_parts = version_tuple(latest)
+
+                # Compléter les versions pour comparer 1.1 et 1.1.0
+                length = max(len(current_parts), len(latest_parts))
+                current_parts += (0,) * (length - len(current_parts))
+                latest_parts += (0,) * (length - len(latest_parts))
+
+                update_available = latest_parts > current_parts
+
+                self.after(
+                    0,
+                    lambda: self.finish_update_check(
+                        manual, update_available, latest, download_url, None
+                    )
+                )
+
+            except Exception as e:
+                error = str(e)
+                self.after(
+                    0,
+                    lambda: self.finish_update_check(
+                        manual, False, None, None, error
+                    )
+                )
+
+        threading.Thread(target=worker, daemon=True).start()
+
+
+    def finish_update_check(
+        self, manual, update_available, latest, download_url, error
+    ):
+        """Affiche le résultat de la vérification."""
+
+        self._update_check_running = False
+        lang = self.lang.get()
+
+        if error:
+            if manual:
+                messagebox.showerror(
+                    tr(lang, "update_error_title"),
+                    tr(lang, "update_error_msg")
+                )
+            return
+
+        if update_available:
+            answer = messagebox.askyesno(
+                tr(lang, "update_available_title"),
+                tr(lang, "update_available_msg").format(
+                    current=APP_VERSION,
+                    latest=latest
+                )
+            )
+
+            if answer:
+                webbrowser.open(download_url)
+
+        elif manual:
+            messagebox.showinfo(
+                tr(lang, "up_to_date_title"),
+                tr(lang, "up_to_date_msg").format(
+                    version=APP_VERSION
+                )
+            )
+
 
     def file_row(self, parent, row, label, variable):
         lang = self.lang.get()
@@ -2444,6 +3129,29 @@ class App(tk.Tk):
             
             result["style_problems"] = style_problems
             result["style_label"] = style_label
+
+            #Ordonnencement des références
+            order_rule = self.order_choice.get()
+
+            order_rule = (
+                order_rule
+                if order_rule in ("rule1", "rule2", "rule3")
+                else None
+            )
+
+            order_problems = (
+                check_bibliography_order(bibliography, order_rule)
+                if order_rule else []
+            )
+
+            result["order_rule"] = order_rule
+            result["order_problems"] = order_problems
+
+            result["order_label"] = (
+                tr(lang, "order_rule1") if order_rule == "rule1" else
+                tr(lang, "order_rule2") if order_rule == "rule2" else
+                tr(lang, "order_rule3") if order_rule == "rule3" else ""
+            )
             
             # Écriture des rapports
             html_path = str(base) + ".html"
@@ -2471,7 +3179,9 @@ class App(tk.Tk):
                     suggestions=len(result['close_matches']),
                     uncited=len(result['uncited']),
                     duplicates=len(result['duplicates']),
-                    style_problems=len(style_problems),
+                    style_problems=len(style_problems),                    
+                    order_problems=len(order_problems),
+                    order_label=result.get("order_label") or tr(lang, "order_none"),
                 )
             )
         
