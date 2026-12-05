@@ -23,6 +23,16 @@ L'application génère un rapport HTML interactif et un rapport CSV permettant d
 
 ---
 
+## 🔔 Suivre les mises à jour
+
+Pour être informé des nouvelles versions de References Checker, des améliorations et des corrections, vous pouvez vous inscrire à la liste de diffusion :
+
+👉 [References Checker – News](https://listes.services.cnrs.fr/wws/info/references-checker_news)
+
+L'inscription est libre et vous pouvez vous désabonner à tout moment.
+
+---
+
 ## ✨ Fonctionnalités
 
 ### Formats pris en charge
