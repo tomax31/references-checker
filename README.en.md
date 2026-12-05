@@ -23,6 +23,16 @@ The application generates an interactive HTML report and a CSV report for furthe
 
 ---
 
+## 🔔 Stay informed about updates
+
+Subscribe to the References Checker mailing list to receive announcements about new versions, improvements and bug fixes:
+
+👉 [References Checker – News](https://listes.services.cnrs.fr/wws/info/references-checker_news)
+
+Subscription is open to everyone, and you can unsubscribe at any time.
+
+---
+
 ## ✨ Features
 
 ### Supported formats
