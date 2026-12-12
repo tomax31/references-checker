@@ -134,7 +134,25 @@ Download the executable for your operating system from the [Releases](../../rele
 
 No Python installation is required.
 
-Under Windows, an antivirus warning may appear on first launch. Under macOS, an unsigned application may require right-clicking and selecting "Open".
+Under **Windows**, an antivirus warning may appear on first launch. 
+
+Under **macOS**, when you launch the app for the first time, you may see a warning stating that “References Checker is from an unidentified developer.” This is normal (due to the lack of an Apple Developer signature) and in no way means that the app poses a risk. There are two ways to launch the app:
+
+- **Method 1 – Using Finder**
+	1. Locate References Checker.app in Finder.
+	2. Right-click (or Control-click) the application.
+	3. Select Open.
+	4. Click Open again in the warning dialog to confirm.
+
+- **Method 2 – Using macOS System Settings**
+	1. Try to open the application once.
+	2. Open System Settings > Privacy & Security.
+	3. Under Security, locate the message concerning References Checker.
+	4. Click Open Anyway, then confirm your choice.
+
+These steps are generally only required the first time the application is launched. They allow you to authorize References Checker individually without disabling macOS security protections globally.
+
+*Important: Only use these methods if you downloaded the application from the official References Checker GitHub repository.*
 
 ### Option 2: run from source
 
