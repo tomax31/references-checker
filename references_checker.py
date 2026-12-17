@@ -31,6 +31,7 @@ import threading
 import urllib.request
 import urllib.error
 import webbrowser
+import platform
 from collections import defaultdict
 from pathlib import Path
 import tkinter as tk
@@ -50,8 +51,8 @@ def resource_path(relative_path):
 
 # -------------------- configurations --------------------
 
-APP_VERSION = "1.1.0"
-APP_UPDATE = "11/2026"
+APP_VERSION = "1.1.1"
+APP_UPDATE = "12/2026"
 
 # -------------------- traductions --------------------
 
@@ -61,6 +62,12 @@ TRANSLATIONS = {
         "subtitle": "Version {version} ({update}) — modes 2 fichiers / 1 fichier, FR/EN",
         "app_title": "VÉRIFICATEUR DE RÉFÉRENCES",
         "author_credit": "Développé par Thomas Perrin — CNRS, UMR 5608 TRACES",
+        "about_menu": "À propos",
+        "about_title": "À propos de References Checker",
+        "about_description": "Outil de vérification de cohérence entre les citations du texte et la bibliographie.",
+        "about_close": "Fermer",
+        "show_report": "Afficher le rapport HTML",
+        "open_report_error": "Impossible d'ouvrir le rapport HTML :\n{error}",
         
         "mode_frame": "Mode d'analyse",
         "mode_two_files": "Deux fichiers séparés (manuscrit + bibliographie)",
@@ -78,6 +85,7 @@ TRANSLATIONS = {
         "year_threshold": "Seuil suggestions (années) :",
         "years": "ans",
         
+        "options_frame": "Options d'analyse",
         "checks_frame": "Contrôles effectués",
         "check_missing": "Citations absentes de la bibliographie",
         "check_uncited": "Références bibliographiques jamais citées",
@@ -125,10 +133,9 @@ TRANSLATIONS = {
         "error_msg": "Une erreur est survenue :\n\n{error}",
         
         "done_title": "Vérification terminée",
+        "open_report_prompt": "Voulez-vous ouvrir le rapport HTML dans votre navigateur ?",
         "done_msg": (
-            "Rapport HTML :\n{html_path}\n\n"
-            "Rapport CSV :\n{csv_path}\n\n"
-            "Résumé :\n"
+            "Résumé de l'analyse :\n\n"
             "• Citations détectées : {citations}\n"
             "• Références détectées : {bibliography}\n"
             "• Correspondances exactes : {matches}\n"
@@ -138,8 +145,7 @@ TRANSLATIONS = {
             "• Doublons : {duplicates}\n\n"
             "• Non-conformités au style : {style_problems}\n"
             "• Anomalies d'ordre bibliographique : {order_problems}\n"
-            "  Règle utilisée : {order_label}\n\n"
-            "Consultez le rapport HTML pour plus de détails."
+            "  Règle utilisée : {order_label}"
         ),
         
         "install_title": "Modules manquants",
@@ -230,6 +236,12 @@ TRANSLATIONS = {
         "subtitle": "Version {version} ({update}) — 2-file / 1-file modes, FR/EN",
         "app_title": "REFERENCES CHECKER",
         "author_credit": "Developed by Thomas Perrin — CNRS, UMR 5608 TRACES",
+        "about_menu": "About",
+        "about_title": "About References Checker",
+        "about_description": "A tool for checking consistency between in-text citations and the bibliography.",
+        "about_close": "Close",
+        "show_report": "Open HTML report",
+        "open_report_error": "Unable to open the HTML report:\n{error}",
         
         "mode_frame": "Analysis mode",
         "mode_two_files": "Two separate files (manuscript + bibliography)",
@@ -247,6 +259,7 @@ TRANSLATIONS = {
         "year_threshold": "Suggestion threshold (years):",
         "years": "years",
         
+        "options_frame": "Analysis options",
         "checks_frame": "Checks performed",
         "check_missing": "Citations missing from bibliography",
         "check_uncited": "Bibliography entries never cited",
@@ -294,10 +307,9 @@ TRANSLATIONS = {
         "error_msg": "An error occurred:\n\n{error}",
         
         "done_title": "Check completed",
+        "open_report_prompt": "Would you like to open the HTML report in your browser?",
         "done_msg": (
-            "HTML report:\n{html_path}\n\n"
-            "CSV report:\n{csv_path}\n\n"
-            "Summary:\n"
+            "Analysis summary:\n\n"
             "• Citations detected: {citations}\n"
             "• References detected: {bibliography}\n"
             "• Exact matches: {matches}\n"
@@ -307,8 +319,7 @@ TRANSLATIONS = {
             "• Duplicates: {duplicates}\n\n"
             "• Style non-conformities: {style_problems}\n"
             "• Bibliography order anomalies: {order_problems}\n"
-            "  Rule used: {order_label}\n\n"
-            "See the HTML report for details."
+            "  Rule used: {order_label}"
         ),
         
         "install_title": "Missing modules",
@@ -2617,6 +2628,7 @@ def write_csv(result, path):
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
+        self.ui_scale = 1.2 if platform.system() == "Darwin" else 1.0
         self.lang = tk.StringVar(value="fr")
         self.mode = tk.StringVar(value="two_files")
         self.manuscript = tk.StringVar()
@@ -2631,15 +2643,18 @@ class App(tk.Tk):
         
         set_lang("fr")
         self.title(tr("fr", "title"))
-        self.geometry("920x800")
-        self.minsize(870, 700)
+        self.geometry("860x760")
+        self.minsize(760, 580)
+        self.configure(bg="#F5F3ED")
+        self.configure_styles()
+        self.create_menu()
 
         try:
             self.iconbitmap(resource_path("icon_ref_checker.ico"))
         except Exception:
             pass
         
-        self.main_container = ttk.Frame(self)
+        self.main_container = tk.Frame(self, bg="#F5F3ED")
         self.main_container.pack(fill="both", expand=True)
         
         self.make_ui()
@@ -2647,11 +2662,269 @@ class App(tk.Tk):
         # Vérification automatique des mises à jour après l'ouverture
         self.after(1500, lambda: self.check_for_updates(manual=False))
         
+    def create_menu(self):
+        """Crée la barre de menus dans la langue sélectionnée."""
+
+        menu_bar = tk.Menu(self)
+
+        if platform.system() == "Darwin":
+            app_menu = tk.Menu(menu_bar, name="apple")
+            menu_bar.add_cascade(
+                label=tr(self.lang.get(), "title"),
+                menu=app_menu
+            )
+            app_menu.add_command(
+                label=tr(self.lang.get(), "about_menu"),
+                command=self.show_about
+            )
+        else:
+            menu_bar.add_command(
+                label=tr(self.lang.get(), "about_menu"),
+                command=self.show_about
+            )
+
+        self.config(menu=menu_bar)
+    
+    def show_about(self):
+        """Affiche les informations sur le logiciel."""
+        lang = self.lang.get()
+
+        window = tk.Toplevel(self)
+        window.title(tr(lang, "about_title"))
+        window.resizable(False, False)
+        window.transient(self)
+        window.configure(bg="#F5F3ED")
+        window.grab_set()
+
+        # Palette graphique
+        ivory = "#F5F3ED"
+        forest = "#344D43"
+        terracotta = "#B46B43"
+        ink = "#26352E"
+        muted = "#66736B"
+
+        # Bandeau supérieur
+        header = tk.Frame(window, bg=forest, padx=24, pady=20)
+        header.pack(fill="x")
+
+        emblem = tk.Label(
+            header,
+            text="RC",
+            font=("Arial", 16, "bold"),
+            fg="white",
+            bg=terracotta,
+            width=4,
+            height=2
+        )
+        emblem.pack(pady=(0, 10))
+
+        tk.Label(
+            header,
+            text="References Checker",
+            font=("Arial", 17, "bold"),
+            fg="white",
+            bg=forest
+        ).pack()
+
+        tk.Label(
+            header,
+            text=f"Version {APP_VERSION} ({APP_UPDATE})",
+            font=("Arial", round(9 * self.ui_scale)),
+            fg="#E2DED3",
+            bg=forest
+        ).pack(pady=(5, 0))
+
+        # Contenu
+        body = tk.Frame(window, bg=ivory, padx=28, pady=22)
+        body.pack(fill="both", expand=True)
+
+        tk.Label(
+            body,
+            text=tr(lang, "about_description"),
+            font=("Arial", round(10 * self.ui_scale)),
+            fg=ink,
+            bg=ivory,
+            wraplength=340,
+            justify="center"
+        ).pack(pady=(0, 18))
+
+        tk.Label(
+            body,
+            text=tr(lang, "author_credit"),
+            font=("Arial", round(9 * self.ui_scale)),
+            fg=muted,
+            bg=ivory,
+            justify="center"
+        ).pack(pady=(0, 12))
+
+        link = tk.Label(
+            body,
+            text="github.com/tomax31/references-checker",
+            font=("Arial", round(9 * self.ui_scale), "underline"),
+            fg=forest,
+            bg=ivory,
+            cursor="hand2"
+        )
+        link.pack(pady=(0, 20))
+
+        link.bind(
+            "<Button-1>",
+            lambda event: webbrowser.open(
+                "https://github.com/tomax31/references-checker"
+            )
+        )
+
+        # Bouton de fermeture
+        close_button = tk.Label(
+            body,
+            text=tr(lang, "about_close"),
+            font=("Arial", round(9 * self.ui_scale), "bold"),
+            fg="white",
+            bg=forest,
+            padx=22,
+            pady=8,
+            cursor="hand2"
+        )
+        close_button.pack()
+
+        close_button.bind(
+            "<Button-1>",
+            lambda event: window.destroy()
+        )
+
+        close_button.bind(
+            "<Enter>",
+            lambda event: close_button.configure(bg=terracotta)
+        )
+
+        close_button.bind(
+            "<Leave>",
+            lambda event: close_button.configure(bg=forest)
+        )
+
+        window.update_idletasks()
+
+        x = self.winfo_rootx() + (
+            self.winfo_width() - window.winfo_width()
+        ) // 2
+        y = self.winfo_rooty() + (
+            self.winfo_height() - window.winfo_height()
+        ) // 2
+
+        window.geometry(f"+{x}+{y}")
+
+
+    def open_html_report(self, html_path):
+        """Ouvre le rapport HTML dans le navigateur par défaut."""
+        try:
+            report_uri = Path(html_path).resolve().as_uri()
+            if not webbrowser.open(report_uri):
+                raise RuntimeError("No browser could be opened.")
+        except Exception as error:
+            messagebox.showerror(
+                tr(self.lang.get(), "error_title"),
+                tr(self.lang.get(), "open_report_error", error=str(error)),
+                parent=self
+            )
+
+    def show_results(self, html_path, message):
+        """Affiche un résumé soigné et l'accès direct au rapport HTML."""
+        lang = self.lang.get()
+        window = tk.Toplevel(self)
+        window.title(tr(lang, "done_title"))
+        window.transient(self)
+        window.resizable(False, False)
+        window.configure(bg="#F5F3ED")
+        window.grab_set()
+
+        # Palette sobre : vert forêt, ivoire et touche terracotta.
+        forest = "#344D43"
+        ivory = "#F5F3ED"
+        terracotta = "#B46B43"
+        ink = "#26352E"
+        muted = "#66736B"
+
+        # Bandeau supérieur avec pictogramme de validation dessiné,
+        # indépendant des polices et des jeux d'icônes du système.
+        header = tk.Frame(window, bg=forest, padx=22, pady=17)
+        header.pack(fill="x")
+
+        emblem = tk.Canvas(
+            header, width=42, height=42, bg=forest,
+            highlightthickness=0, bd=0
+        )
+        emblem.pack(side="left", padx=(0, 13))
+        emblem.create_oval(2, 2, 40, 40, fill=terracotta, outline=terracotta)
+        emblem.create_line(
+            12, 22, 19, 29, 31, 14,
+            fill="white", width=3, capstyle="round", joinstyle="round"
+        )
+
+        tk.Label(
+            header,
+            text=tr(lang, "done_title"),
+            bg=forest, fg="white",
+            font=("TkDefaultFont", 13, "bold")
+        ).pack(side="left", anchor="center")
+
+        # Corps clair et lisible.
+        body = tk.Frame(window, bg=ivory, padx=27, pady=21)
+        body.pack(fill="both", expand=True)
+
+        summary_card = tk.Frame(
+            body, bg="white", padx=20, pady=17,
+            highlightthickness=1, highlightbackground="#E2DED3"
+        )
+        summary_card.pack(fill="x", pady=(0, 19))
+
+        tk.Label(
+            summary_card,
+            text=message,
+            justify="left",
+            anchor="w",
+            bg="white", fg=ink,
+            font=("TkDefaultFont", 10),
+            padx=0, pady=0
+        ).pack(fill="x")
+
+        actions = tk.Frame(body, bg=ivory)
+        actions.pack(fill="x")
+
+        report_button = tk.Button(
+            actions,
+            text="↗  " + tr(lang, "show_report"),
+            command=lambda: self.open_html_report(html_path),
+            bg=forest, fg="white",
+            activebackground="#456557", activeforeground="white",
+            relief="flat", bd=0, padx=16, pady=9,
+            cursor="hand2", font=("TkDefaultFont", 10, "bold")
+        )
+        report_button.pack(side="left")
+
+        close_button = tk.Button(
+            actions,
+            text=tr(lang, "about_close"),
+            command=window.destroy,
+            bg="#E8E4DA", fg=ink,
+            activebackground="#DCD6C9", activeforeground=ink,
+            relief="flat", bd=0, padx=17, pady=9,
+            cursor="hand2", font=("TkDefaultFont", 10)
+        )
+        close_button.pack(side="right")
+
+        window.bind("<Return>", lambda event: self.open_html_report(html_path))
+        window.bind("<Escape>", lambda event: window.destroy())
+        window.update_idletasks()
+        x = self.winfo_rootx() + (self.winfo_width() - window.winfo_width()) // 2
+        y = self.winfo_rooty() + (self.winfo_height() - window.winfo_height()) // 2
+        window.geometry(f"+{x}+{y}")
+
     def change_language(self):
         """Change la langue et reconstruit l'interface."""
         lang = self.lang.get()
         set_lang(lang)
         self.title(tr(lang, "title"))
+        self.create_menu()
         
         # Adapter le titre par défaut de la section bibliographie
         current_section = self.bib_section.get().strip()
@@ -2665,208 +2938,373 @@ class App(tk.Tk):
             widget.destroy()
         self.make_ui()
     
+    def configure_styles(self):
+        """Harmonise les widgets ttk avec la palette de l'application."""
+        style = ttk.Style(self)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+
+        ivory = "#F5F3ED"
+        forest = "#344D43"
+        ink = "#26352E"
+        muted = "#66736B"
+        border = "#E2DED3"
+        
+        import platform
+        scale = self.ui_scale
+
+        style.configure("App.TFrame", background=ivory)
+        style.configure("Card.TFrame", background="white")
+        style.configure(
+            "App.TLabel", background=ivory, foreground=ink,
+            font=("TkDefaultFont", round(9 * self.ui_scale))
+        )
+        style.configure(
+            "Card.TLabel", background="white", foreground=ink,
+            font=("TkDefaultFont", round(9 * self.ui_scale))
+        )
+        style.configure(
+            "CardTitle.TLabel", background="white", foreground=forest,
+            font=("TkDefaultFont", round(10 * self.ui_scale), "bold")
+        )
+        style.configure(
+            "Muted.TLabel", background=ivory, foreground=muted,
+            font=("TkDefaultFont", round(9 * self.ui_scale))
+        )
+        style.configure(
+            "CardMuted.TLabel", background="white", foreground=muted,
+            font=("TkDefaultFont", round(9 * self.ui_scale))
+        )
+        style.configure(
+            "App.TRadiobutton", background="white", foreground=ink,
+            font=("TkDefaultFont", round(9 * self.ui_scale)), padding=(3, 4)
+        )
+        style.map(
+            "App.TRadiobutton",
+            background=[("active", "white")],
+            foreground=[("disabled", muted)]
+        )
+        style.configure(
+            "App.TEntry", fieldbackground="white", foreground=ink,
+            padding=4, bordercolor=border
+        )
+        style.configure(
+            "App.TSpinbox", fieldbackground="white", foreground=ink,
+            padding=3
+        )
+        style.configure(
+            "App.TCombobox", fieldbackground="white", background="white",
+            foreground=ink, padding=3, arrowcolor=forest
+        )
+        style.map(
+            "App.TCombobox",
+            fieldbackground=[("readonly", "white")],
+            foreground=[("readonly", ink)]
+        )
+        style.configure(
+            "Accent.TButton", background=forest, foreground="white",
+            padding=(14, 6), font=("TkDefaultFont", round(9 * self.ui_scale), "bold"),
+            borderwidth=0
+        )
+        style.map(
+            "Accent.TButton",
+            background=[("active", "#456557"), ("pressed", "#263B32")],
+            foreground=[("disabled", "#D8DED9")]
+        )
+        style.configure(
+            "Secondary.TButton", background="#E8E4DA", foreground=ink,
+            padding=(8, 4), borderwidth=0
+        )
+        style.map(
+            "Secondary.TButton",
+            background=[("active", "#DCD6C9")]
+        )
+
     def make_ui(self):
         lang = self.lang.get()
-        
-        ttk.Label(
-            self.main_container, text=tr(lang, "app_title"),
-            font=("Arial", 18, "bold")
-        ).pack(pady=(18, 3))
-        ttk.Label(
-            self.main_container, text=tr(lang, "subtitle").format(version=APP_VERSION, update=APP_UPDATE),
-        ).pack(pady=(0, 3))
+        ivory = "#F5F3ED"
+        forest = "#344D43"
+        terracotta = "#B46B43"
+        ink = "#26352E"
+        muted = "#66736B"
+        border = "#E2DED3"
 
-        ttk.Label(
-            self.main_container,
-            text=tr(lang, "formats_supported"),
-            foreground="#666",
-            font=("Arial", 8, "italic")
-        ).pack(pady=(0, 10))
+        # Bandeau d'identité, dans la continuité de la fenêtre de résultats.
+        header = tk.Frame(self.main_container, bg=forest, padx=18, pady=10)
+        header.pack(fill="x")
+
+        emblem = tk.Canvas(
+            header, width=36, height=36, bg=forest,
+            highlightthickness=0, bd=0
+        )
+        emblem.pack(side="left", padx=(0, 10))
+        emblem.create_oval(2, 2, 34, 34, fill=terracotta, outline=terracotta)
+        emblem.create_text(
+            18, 18, text="RC", fill="white",
+            font=("TkDefaultFont", 10, "bold")
+        )
+
+        title_block = tk.Frame(header, bg=forest)
+        title_block.pack(side="left", fill="x", expand=True)
+        tk.Label(
+            title_block, text=tr(lang, "app_title"),
+            bg=forest, fg="white", anchor="w",
+            font=("TkDefaultFont", 14, "bold")
+        ).pack(anchor="w")
+        tk.Label(
+            title_block,
+            text=tr(lang, "subtitle").format(version=APP_VERSION, update=APP_UPDATE),
+            bg=forest, fg="#E2E9E4", anchor="w",
+            font=("TkDefaultFont", round(9 * self.ui_scale))
+        ).pack(anchor="w", pady=(3, 0))
+        tk.Label(
+            title_block, text=tr(lang, "formats_supported"),
+            bg=forest, fg="#D1DCD4", anchor="w",
+            font=("TkDefaultFont", 8, "italic")
+        ).pack(anchor="w", pady=(1, 0))
 
         
-        # --- Sélecteur de langue ---
-        lang_frame = ttk.Frame(self.main_container)
-        lang_frame.pack(fill="x", padx=25, pady=(0, 10))
-        ttk.Label(lang_frame, text=tr(lang, "language")).pack(side="left", padx=5)
+        # Zone défilante sous le bandeau d'identité.
+        scroll_area = tk.Frame(self.main_container, bg=ivory)
+        scroll_area.pack(fill="both", expand=True)
+
+        canvas = tk.Canvas(
+            scroll_area, bg=ivory, highlightthickness=0, bd=0
+        )
+
+        scrollbar = ttk.Scrollbar(
+            scroll_area, orient="vertical", command=canvas.yview
+        )
+
+        canvas.configure(yscrollcommand=scrollbar.set)
+
+        canvas.pack(side="left", fill="both", expand=True)
+
+        content = tk.Frame(canvas, bg=ivory, padx=16, pady=8)
+
+        content_window = canvas.create_window(
+            (0, 0), window=content, anchor="nw"
+        )
+
+        def update_scroll_region(event=None):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+            content_height = content.winfo_reqheight()
+            canvas_height = canvas.winfo_height()
+
+            if content_height > canvas_height:
+                scrollbar.pack(side="right", fill="y")
+            else:
+                scrollbar.pack_forget()
+                canvas.yview_moveto(0)
+
+        def resize_content(event):
+            canvas.itemconfigure(content_window, width=event.width)
+
+        content.bind("<Configure>", update_scroll_region)
+        canvas.bind("<Configure>", resize_content)
+
+        # Défilement à la molette.
+        def scroll_with_mouse(event):
+            if event.num == 4:
+                canvas.yview_scroll(-1, "units")
+            elif event.num == 5:
+                canvas.yview_scroll(1, "units")
+            elif event.delta:
+                canvas.yview_scroll(int(-event.delta / 120), "units")
+
+        canvas.bind_all("<MouseWheel>", scroll_with_mouse)
+        canvas.bind_all("<Button-4>", scroll_with_mouse)
+        canvas.bind_all("<Button-5>", scroll_with_mouse)
+
+
+        def make_card(parent, heading, pady=(0, 10)):
+            card = tk.Frame(
+                parent, bg="white", padx=12, pady=4,
+                highlightthickness=1, highlightbackground=border
+            )
+            card.pack(fill="x", pady=pady)
+            tk.Label(
+                card, text=heading, bg="white", fg=forest,
+                font=("TkDefaultFont", 10, "bold"), anchor="w"
+            ).pack(fill="x", pady=(0, 4))
+            return card
+
+        # Barre d'outils : langue et mise à jour.
+        toolbar = tk.Frame(content, bg=ivory)
+        toolbar.pack(fill="x", pady=(0, 3))
+        ttk.Label(toolbar, text=tr(lang, "language"), style="App.TLabel").pack(
+            side="left", padx=(2, 7)
+        )
         ttk.Radiobutton(
-            lang_frame, text="Français", variable=self.lang, value="fr",
-            command=self.change_language
-        ).pack(side="left", padx=5)
+            toolbar, text="Français", variable=self.lang, value="fr",
+            command=self.change_language, style="App.TRadiobutton"
+        ).pack(side="left", padx=3)
         ttk.Radiobutton(
-            lang_frame, text="English", variable=self.lang, value="en",
-            command=self.change_language
-        ).pack(side="left", padx=5)
+            toolbar, text="English", variable=self.lang, value="en",
+            command=self.change_language, style="App.TRadiobutton"
+        ).pack(side="left", padx=3)
         ttk.Button(
-            lang_frame,
-            text="↻ " + tr(lang, "check_updates"),
-            command=lambda: self.check_for_updates(manual=True)
-        ).pack(side="right", padx=5)
-        
-        # --- Sélection du mode ---
-        mode_frame = ttk.LabelFrame(self.main_container, text=tr(lang, "mode_frame"))
-        mode_frame.pack(fill="x", padx=25, pady=5)
-        
-        ttk.Radiobutton(
-            mode_frame,
-            text=tr(lang, "mode_two_files"),
-            variable=self.mode, value="two_files",
-            command=self.update_mode
-        ).pack(anchor="w", padx=12, pady=4)
-        
-        ttk.Radiobutton(
-            mode_frame,
-            text=tr(lang, "mode_one_file"),
-            variable=self.mode, value="one_file",
-            command=self.update_mode
-        ).pack(anchor="w", padx=12, pady=4)
+            toolbar, text="↻ " + tr(lang, "check_updates"),
+            command=lambda: self.check_for_updates(manual=True),
+            style="Secondary.TButton"
+        ).pack(side="right", padx=2)
 
-        # --- Frame pour les fichiers ---
-        self.files_frame = ttk.Frame(self.main_container)
-        self.files_frame.pack(fill="x", padx=25, pady=10)
-        
-        self.two_files_frame = ttk.Frame(self.files_frame)
-        self.one_file_frame = ttk.Frame(self.files_frame)
-        
-        # Mode deux fichiers
+        # Mode d'analyse.
+        mode_card = make_card(content, tr(lang, "mode_frame"))
+        ttk.Radiobutton(
+            mode_card, text=tr(lang, "mode_two_files"),
+            variable=self.mode, value="two_files",
+            command=self.update_mode, style="App.TRadiobutton"
+        ).pack(anchor="w", padx=4)
+        ttk.Radiobutton(
+            mode_card, text=tr(lang, "mode_one_file"),
+            variable=self.mode, value="one_file",
+            command=self.update_mode, style="App.TRadiobutton"
+        ).pack(anchor="w", padx=4)
+
+        # Fichiers à analyser.
+        files_card = make_card(content, tr(lang, "manuscript")[:-1] + " / " + tr(lang, "bibliography").lower())
+        self.files_frame = tk.Frame(files_card, bg="white")
+        self.files_frame.pack(fill="x")
+        self.two_files_frame = tk.Frame(self.files_frame, bg="white")
+        self.one_file_frame = tk.Frame(self.files_frame, bg="white")
+
         self.file_row(self.two_files_frame, 0, tr(lang, "manuscript"), self.manuscript)
         self.file_row(self.two_files_frame, 1, tr(lang, "bibliography"), self.bibliography)
-        
-        # Mode un seul fichier
+
+        # En mode un fichier, le document complet doit aussi être sélectionnable.
         self.file_row(self.one_file_frame, 0, tr(lang, "document"), self.single_file)
         ttk.Label(
-            self.one_file_frame, text=tr(lang, "bib_section"), width=22
-        ).grid(row=1, column=0, sticky="w", pady=8)
+            self.one_file_frame, text=tr(lang, "bib_section"),
+            width=22, style="Card.TLabel"
+        ).grid(row=1, column=0, sticky="w", pady=4)
         ttk.Entry(
-            self.one_file_frame, textvariable=self.bib_section, width=30
-        ).grid(row=1, column=1, sticky="w", pady=8)
+            self.one_file_frame, textvariable=self.bib_section,
+            width=30, style="App.TEntry"
+        ).grid(row=1, column=1, sticky="ew", pady=4)
         ttk.Label(
-            self.one_file_frame,
-            text=tr(lang, "bib_section_hint"),
-            foreground="#666", font=("Arial", 8)
-        ).grid(row=2, column=1, sticky="w", pady=(0, 8))
+            self.one_file_frame, text=tr(lang, "bib_section_hint"),
+            style="CardMuted.TLabel", wraplength=650
+        ).grid(row=2, column=1, sticky="w", pady=(0, 3))
+        self.one_file_frame.columnconfigure(1, weight=1)
 
-        # --- Options ---
-        options_frame = ttk.Frame(self.main_container)
-        options_frame.pack(fill="x", padx=25, pady=10)
-        
-        # Partie gauche : nombre d'années
-        ttk.Label(options_frame, text=tr(lang, "year_threshold")).pack(side="left", padx=5)
+        # Paramètres complémentaires.
+        options_card = make_card(content, tr(lang, "options_frame"))
+        threshold_row = tk.Frame(options_card, bg="white")
+        threshold_row.pack(fill="x", pady=(0, 4))
+        ttk.Label(
+            threshold_row, text=tr(lang, "year_threshold"),
+            style="Card.TLabel"
+        ).pack(side="left", padx=(0, 8))
         ttk.Spinbox(
-            options_frame, from_=1, to=5,
-            textvariable=self.max_year_diff, width=5
-        ).pack(side="left", padx=5)
-        ttk.Label(options_frame, text=tr(lang, "years")).pack(side="left", padx=5)
-        
-        # Espace entre les deux blocs
-        ttk.Frame(options_frame, width=30).pack(side="left")
-        
-        # Partie droite : style bibliographique
-        ttk.Label(options_frame, text=tr(lang, "style_frame")).pack(side="left", padx=5)
-        
+            threshold_row, from_=1, to=5,
+            textvariable=self.max_year_diff, width=5,
+            style="App.TSpinbox"
+        ).pack(side="left")
+        ttk.Label(
+            threshold_row, text=tr(lang, "years"), style="Card.TLabel"
+        ).pack(side="left", padx=(6, 0))
+
+        style_row = tk.Frame(options_card, bg="white")
+        style_row.pack(fill="x", pady=(1, 3))
+        ttk.Label(
+            style_row, text=tr(lang, "style_frame"),
+            style="Card.TLabel", width=27
+        ).pack(side="left", padx=(0, 7))
         style_choices = [tr(lang, "style_none")] + [
             STYLE_RULES[k]["label"] for k in STYLE_RULES
         ]
         self.style_combo = ttk.Combobox(
-            options_frame,
-            values=style_choices,
-            state="readonly",
-            width=40,
+            style_row, values=style_choices, state="readonly",
+            width=39, style="App.TCombobox"
         )
         current = self.style_choice.get()
         if current in style_choices:
             self.style_combo.set(current)
         else:
             self.style_combo.current(0)
-        self.style_combo.pack(side="left", padx=5)
+        self.style_combo.pack(side="left", fill="x", expand=True)
         self.style_combo.bind(
             "<<ComboboxSelected>>",
             lambda e: self.style_choice.set(self.style_combo.get())
         )
 
-        # ordre alphabétique et chronologique des références
-        order_frame = ttk.Frame(self.main_container)
-        order_frame.pack(fill="x", padx=25, pady=(0, 8))
-
+        order_row = tk.Frame(options_card, bg="white")
+        order_row.pack(fill="x", pady=(3, 0))
         ttk.Label(
-            order_frame,
-            text=tr(lang, "order_frame")
-        ).pack(side="left", padx=5)
-
+            order_row, text=tr(lang, "order_frame"),
+            style="Card.TLabel", width=27
+        ).pack(side="left", padx=(0, 7))
         order_values = [
-            tr(lang, "order_none"),
-            tr(lang, "order_rule1"),
-            tr(lang, "order_rule2"),
-            tr(lang, "order_rule3")
+            tr(lang, "order_none"), tr(lang, "order_rule1"),
+            tr(lang, "order_rule2"), tr(lang, "order_rule3")
         ]
-
         self.order_combo = ttk.Combobox(
-            order_frame,
-            values=order_values,
-            state="readonly",
-            width=52
+            order_row, values=order_values, state="readonly",
+            width=52, style="App.TCombobox"
         )
-
-        order_index = {
-            "none": 0,
-            "rule1": 1,
-            "rule2": 2,
-            "rule3": 3
-        }.get(self.order_choice.get(), 0)
-
+        order_index = {"none": 0, "rule1": 1, "rule2": 2, "rule3": 3}.get(
+            self.order_choice.get(), 0
+        )
         self.order_combo.current(order_index)
-        self.order_combo.pack(side="left", padx=5)
-
+        self.order_combo.pack(side="left", fill="x", expand=True)
         self.order_combo.bind(
             "<<ComboboxSelected>>",
             lambda e: self.order_choice.set({
-                order_values[0]: "none",
-                order_values[1]: "rule1",
-                order_values[2]: "rule2",
-                order_values[3]: "rule3"
+                order_values[0]: "none", order_values[1]: "rule1",
+                order_values[2]: "rule2", order_values[3]: "rule3"
             }.get(self.order_combo.get(), "none"))
         )
 
-        # --- Contrôles ---
-        box = ttk.LabelFrame(self.main_container, text=tr(lang, "checks_frame"))
-        box.pack(fill="x", padx=25, pady=15)
-
+        # Liste des contrôles, présentée en deux colonnes pour alléger la fenêtre.
+        checks_card = make_card(content, tr(lang, "checks_frame"), pady=(0, 3))
+        checks_grid = tk.Frame(checks_card, bg="white")
+        checks_grid.pack(fill="x")
         items = [
             "check_missing", "check_uncited", "check_duplicates",
             "check_ambiguous", "check_variants", "check_etal",
             "check_coauthors", "check_suggestions",
             "check_style", "check_order",
         ]
-        for item_key in items:
-            ttk.Label(box, text="✓ " + tr(lang, item_key)).pack(anchor="w", padx=12, pady=1)
+        for index, item_key in enumerate(items):
+            row, col = divmod(index, 2)
+            tk.Label(
+                checks_grid, text="✓  " + tr(lang, item_key),
+                bg="white", fg=ink, anchor="w", justify="left",
+                font=("TkDefaultFont", round(9 * self.ui_scale)), wraplength=390
+            ).grid(row=row, column=col, sticky="w", padx=(3, 9), pady=1)
+        checks_grid.columnconfigure(0, weight=1)
+        checks_grid.columnconfigure(1, weight=1)
 
-        # --- Boutons ---
+        # Action principale et état de l'analyse.
+        action_area = tk.Frame(content, bg=ivory)
+        action_area.pack(fill="x", pady=(1, 3))
         ttk.Button(
-            self.main_container,
-            text=tr(lang, "verify"),
-            command=self.run
-        ).pack(pady=8)
-        
-        # --- Statut ---
+            action_area, text=tr(lang, "verify"),
+            command=self.run, style="Accent.TButton"
+        ).pack()
+
         if not self.status.get():
             self.status.set(tr(lang, "status_initial"))
-        ttk.Label(self.main_container, textvariable=self.status).pack(pady=5)
+        tk.Label(
+            action_area, textvariable=self.status,
+            bg=ivory, fg=muted, font=("TkDefaultFont", round(9 * self.ui_scale)),
+            wraplength=780, justify="center"
+        ).pack(pady=(4, 0))
 
-        # Pied de page : info + auteur
-        footer_frame = ttk.Frame(self.main_container)
-        footer_frame.pack(side="bottom", pady=8)
-
+        footer = tk.Frame(content, bg=ivory)
+        footer.pack(side="bottom", fill="x", pady=(3, 0))
         ttk.Label(
-            footer_frame,
-            text=tr(lang, "report_created"),
-            foreground="#666"
+            footer, text=tr(lang, "report_created"),
+            style="Muted.TLabel"
         ).pack()
-
         ttk.Label(
-            footer_frame,
-            text=tr(lang, "author_credit"),
-            foreground="#999",
-            font=("Arial", 8)
-        ).pack()
+            footer, text=tr(lang, "author_credit"),
+            style="Muted.TLabel"
+        ).pack(pady=(1, 0))
 
         self.update_mode()
 
@@ -2989,15 +3427,15 @@ class App(tk.Tk):
 
     def file_row(self, parent, row, label, variable):
         lang = self.lang.get()
-        ttk.Label(parent, text=label, width=18).grid(
-            row=row, column=0, sticky="w", pady=8
+        ttk.Label(parent, text=label, width=18, style="Card.TLabel").grid(
+            row=row, column=0, sticky="w", pady=4
         )
-        ttk.Entry(parent, textvariable=variable).grid(
-            row=row, column=1, sticky="ew", pady=8
+        ttk.Entry(parent, textvariable=variable, style="App.TEntry").grid(
+            row=row, column=1, sticky="ew", pady=4
         )
         ttk.Button(
             parent, text=tr(lang, "choose"),
-            command=lambda: self.choose(variable)
+            command=lambda: self.choose(variable), style="Secondary.TButton"
         ).grid(row=row, column=2, padx=8)
         parent.columnconfigure(1, weight=1)
 
@@ -3167,11 +3605,9 @@ class App(tk.Tk):
                 matches=len(result['matches'])
             ))
             
-            messagebox.showinfo(
-                tr(lang, "done_title"),
+            self.show_results(
+                html_path,
                 tr(lang, "done_msg",
-                    html_path=html_path,
-                    csv_path=csv_path,
                     citations=len(citations),
                     bibliography=len(bibliography),
                     matches=len(result['matches']),
@@ -3179,7 +3615,7 @@ class App(tk.Tk):
                     suggestions=len(result['close_matches']),
                     uncited=len(result['uncited']),
                     duplicates=len(result['duplicates']),
-                    style_problems=len(style_problems),                    
+                    style_problems=len(style_problems),
                     order_problems=len(order_problems),
                     order_label=result.get("order_label") or tr(lang, "order_none"),
                 )
